@@ -3691,6 +3691,14 @@ sites:
     terms_url: ""
 
 #385
+    terms_review:
+      decision: "no_terms"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "佐渡"
+      reviewed_at: "2026-11-30T03:21:51+00:00"
+      reason: "規約なし"
   - site_id: nap_camp
     name: "なっぷ"
     module: "leisure.nap_camp"
