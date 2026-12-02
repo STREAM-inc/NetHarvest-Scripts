@@ -5,18 +5,28 @@ doda — 転職求人サイト doda（デューダ）スクレイパー
     - doda 全求人一覧 (JobSearchList.action) → 各求人詳細 (-tab__jd/) の会社概要と募集要項
 
 取得フロー:
-    1. 一覧ページ (?page=N) を 1 → 末尾まで巡回し、article 単位で求人カードを検出
-    2. 各求人の詳細ページ (-tab__jd/) を取得
-    3. 企業名 (h1) と会社概要 DL（事業概要/所在地/代表者/従業員数/資本金/設立/企業URL 等）、
-       募集要項セクション（仕事内容/勤務地/勤務時間/雇用形態/給与/待遇/休日 等）を抽出
+    [A] 本番サイトに届く場合 (live)
+        1. 引数 url の一覧ページ (?page=N) を巡回し、article 単位で求人カードを検出
+        2. 各求人の詳細ページ (-tab__jd/) を取得
+    [B] 本番サイトが Akamai に遮断される場合 (Common Crawl フォールバック)
+        doda.jp は AWS 系 egress から全パスで HTTP/2 INTERNAL_ERROR (Akamai の IP 遮断)
+        になり、requests / Playwright のどちらでも取得できない (2026-12 実測)。
+        その場合は Common Crawl のインデックスから求人詳細ページを列挙し、
+        WARC を Range 取得して同じパーサで解析する (カバー範囲は CC のクロール分のみ)。
+    共通: 企業名 (h1) と会社概要 DL（事業概要/所在地/代表者/従業員数/資本金/設立/企業URL 等）、
+          募集要項セクション（仕事内容/勤務地/勤務時間/雇用形態/給与/待遇/休日 等）を抽出
 
 実行方法:
     python scripts/sites/jobs/doda.py
     python bin/run_flow.py --site-id doda
 """
 
+import gzip
+import json
 import re
 import sys
+import time
+import urllib.parse
 from pathlib import Path
 from typing import Generator
 
@@ -24,12 +34,22 @@ _project_root = Path(__file__).resolve().parent.parent.parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
-from src.framework.dynamic import DynamicCrawler
+import requests
+from bs4 import BeautifulSoup
+
+from src.framework.static import StaticCrawler
 from src.const.schema import Schema
 
 
-BASE_URL = "https://doda.jp"
-LIST_URL = "https://doda.jp/DodaFront/View/JobSearchList.action?page={page}"
+JID_PATTERN = re.compile(r"j_jid__(\d+)")
+LIVE_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "ja,en-US;q=0.8,en;q=0.6",
+}
 
 PREF_PATTERN = re.compile(
     r"^(北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|"
@@ -62,10 +82,23 @@ def _clean(s) -> str:
     return re.sub(r"\s+", " ", str(s)).strip()
 
 
-class DodaScraper(DynamicCrawler):
+class DodaScraper(StaticCrawler):
     """doda（デューダ）求人スクレイパー"""
 
-    DELAY = 1.5
+    DELAY = 1.0
+    TIMEOUT = 30
+    # 本番サイトの疎通確認は短いタイムアウト・リトライ無しで行う
+    # (Akamai 遮断時は HTTP/2 エラー or 無応答になり、既定リトライだと数分待たされる)
+    LIVE_PROBE_TIMEOUT = (5, 10)
+
+    # ---- Common Crawl フォールバックの設定 ----
+    CC_FALLBACK = True
+    CC_COLLINFO_URL = "https://index.commoncrawl.org/collinfo.json"
+    CC_INDEX_URL = "https://index.commoncrawl.org/{collection}-index"
+    CC_DATA_URL = "https://data.commoncrawl.org/{filename}"
+    CC_MAX_COLLECTIONS = 12
+    CC_INDEX_LIMIT = 5000
+
     EXTRA_COLUMNS = [
         "求人ID",
         "求人タイトル",
@@ -79,10 +112,58 @@ class DodaScraper(DynamicCrawler):
         "休日・休暇",
         "売上高",
         "平均年齢",
+        "取得ソース",
     ]
 
     def parse(self, url: str) -> Generator[dict, None, None]:
-        total_pages = self._detect_total_pages()
+        seen_ids: set[str] = set()
+
+        first = self._get_live(self._page_url(url, 1))
+        if first is not None and first.select('a[href*="JobSearchDetail/j_jid"]'):
+            self.logger.info("本番サイトから取得します: %s", url)
+            yield from self._crawl_live(url, first, seen_ids)
+            return
+
+        if not self.CC_FALLBACK:
+            self.logger.error("本番サイトに到達できず、Common Crawl フォールバックも無効です")
+            return
+        self.logger.warning(
+            "本番サイトに到達できません (Akamai による実行元 IP の遮断)。"
+            "Common Crawl のアーカイブから取得します。"
+        )
+        yield from self._crawl_common_crawl(url, seen_ids)
+
+    # ---------------------------------------------------------- #
+    #  [A] 本番サイト                                             #
+    # ---------------------------------------------------------- #
+    @staticmethod
+    def _page_url(url: str, page: int) -> str:
+        parts = urllib.parse.urlsplit(url)
+        query = dict(urllib.parse.parse_qsl(parts.query))
+        query["page"] = str(page)
+        return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
+
+    def _get_live(self, url: str) -> BeautifulSoup | None:
+        """本番サイトを取得する。遮断済みと判定したら以降は通信しない。"""
+        if getattr(self, "_live_blocked", False):
+            return None
+        try:
+            res = requests.get(url, headers=LIVE_HEADERS, timeout=self.LIVE_PROBE_TIMEOUT)
+        except requests.RequestException as exc:
+            self._live_blocked = True
+            self.logger.warning("本番サイト取得エラー %s: %s", url, exc)
+            return None
+        if res.status_code != 200:
+            self.logger.warning("本番サイト応答 %s: %s", res.status_code, url)
+            if res.status_code in (403, 429):
+                self._live_blocked = True
+            return None
+        return BeautifulSoup(res.text, "html.parser")
+
+    def _crawl_live(
+        self, url: str, first: BeautifulSoup, seen_ids: set[str]
+    ) -> Generator[dict, None, None]:
+        total_pages = self._detect_total_pages(first)
         if total_pages:
             self.total_items = total_pages * 50
             self.logger.info(
@@ -90,13 +171,15 @@ class DodaScraper(DynamicCrawler):
             )
         max_page = total_pages or 10000
 
-        seen_ids: set[str] = set()
         page = 1
         consecutive_empty = 0
 
         while page <= max_page and consecutive_empty < 5:
-            list_url = LIST_URL.format(page=page)
-            soup = self.get_soup(list_url, wait_until="domcontentloaded")
+            if page == 1:
+                soup = first
+            else:
+                time.sleep(self.DELAY)
+                soup = self._get_live(self._page_url(url, page))
             if soup is None:
                 consecutive_empty += 1
                 page += 1
@@ -110,14 +193,11 @@ class DodaScraper(DynamicCrawler):
             consecutive_empty = 0
 
             for art in articles:
-                yield from self._process_article(art, seen_ids)
+                yield from self._process_article(art, seen_ids, url)
 
             page += 1
 
-    def _detect_total_pages(self) -> int | None:
-        soup = self.get_soup(LIST_URL.format(page=1), wait_until="domcontentloaded")
-        if soup is None:
-            return None
+    def _detect_total_pages(self, soup: BeautifulSoup) -> int | None:
         max_p = 0
         for a in soup.select('a[href*="JobSearchList.action"]'):
             m = re.search(r"page=(\d+)", a.get("href", ""))
@@ -125,7 +205,9 @@ class DodaScraper(DynamicCrawler):
                 max_p = max(max_p, int(m.group(1)))
         return max_p or None
 
-    def _process_article(self, article, seen_ids: set[str]) -> Generator[dict, None, None]:
+    def _process_article(
+        self, article, seen_ids: set[str], base_url: str
+    ) -> Generator[dict, None, None]:
         link = article.select_one('a[href*="JobSearchDetail/j_jid"]')
         if not link:
             return
@@ -138,7 +220,7 @@ class DodaScraper(DynamicCrawler):
             return
         seen_ids.add(job_id)
 
-        detail_url = f"{BASE_URL}/DodaFront/View/JobSearchDetail/j_jid__{job_id}/-tab__jd/"
+        detail_url = self._detail_url(base_url, job_id)
 
         # 一覧ページのメタデータ（詳細が取れなかったときのフォールバック）
         list_info: dict[str, str] = {"求人ID": job_id}
@@ -170,18 +252,169 @@ class DodaScraper(DynamicCrawler):
             elif t == "対象":
                 list_info["_対象_list"] = c
 
-        item = self._scrape_detail(detail_url, list_info)
+        time.sleep(self.DELAY)
+        soup = self._get_live(detail_url)
+        if soup is None:
+            return
+        item = self._parse_detail(soup, detail_url, list_info, "live")
         if item:
             yield item
 
-    def _scrape_detail(self, url: str, list_info: dict[str, str]) -> dict | None:
-        soup = self.get_soup(url, wait_until="domcontentloaded")
-        if soup is None:
-            return None
+    @staticmethod
+    def _detail_url(base_url: str, job_id: str) -> str:
+        return urllib.parse.urljoin(
+            base_url, f"/DodaFront/View/JobSearchDetail/j_jid__{job_id}/-tab__jd/"
+        )
 
+    # ---------------------------------------------------------- #
+    #  [B] Common Crawl フォールバック                             #
+    # ---------------------------------------------------------- #
+    def _crawl_common_crawl(
+        self, base_url: str, seen_ids: set[str]
+    ) -> Generator[dict, None, None]:
+        host = urllib.parse.urlsplit(base_url).netloc
+        for collection in self._cc_collections():
+            for job_id, record in self._cc_job_records(collection, host, seen_ids):
+                html = self._cc_fetch_html(record)
+                if not html:
+                    continue
+                item = self._parse_detail(
+                    BeautifulSoup(html, "html.parser"),
+                    self._detail_url(base_url, job_id),
+                    {"求人ID": job_id},
+                    f"commoncrawl:{collection}",
+                )
+                if item:
+                    yield item
+
+    def _cc_collections(self) -> list[str]:
+        text = self._cc_get_text(self.CC_COLLINFO_URL)
+        try:
+            data = json.loads(text) if text else []
+        except ValueError:
+            data = []
+        ids = [c["id"] for c in data if isinstance(c, dict) and c.get("id")]
+        if not ids:
+            self.logger.error("Common Crawl のクロール一覧を取得できませんでした")
+        return ids[: self.CC_MAX_COLLECTIONS]
+
+    def _cc_job_records(
+        self, collection: str, host: str, seen_ids: set[str]
+    ) -> list[tuple[str, dict]]:
+        """1 クロール分の求人詳細レコードを job_id ごとに 1 件 (-tab__jd/ 優先) 返す。"""
+        params = {
+            "url": f"{host}/DodaFront/View/JobSearchDetail/*",
+            "output": "json",
+            "filter": "status:200",
+            "limit": str(self.CC_INDEX_LIMIT),
+        }
+        index_url = self.CC_INDEX_URL.format(collection=collection)
+        text = self._cc_get_text(f"{index_url}?{urllib.parse.urlencode(params)}")
+
+        # 優先度: -tab__jd/ (募集要項) > タブ指定なし > その他タブは使わない
+        best: dict[str, tuple[int, dict]] = {}
+        for line in (text or "").splitlines():
+            if not line.startswith("{"):
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            path = urllib.parse.urlsplit(rec.get("url", "")).path
+            m = JID_PATTERN.search(path)
+            if not m or not rec.get("filename"):
+                continue
+            if "-tab__jd" in path:
+                rank = 0
+            elif "-tab__" not in path:
+                rank = 1
+            else:
+                continue
+            job_id = m.group(1)
+            if job_id in seen_ids:
+                continue
+            if job_id not in best or rank < best[job_id][0]:
+                best[job_id] = (rank, rec)
+
+        seen_ids.update(best)
+        self.logger.info("%s: 求人詳細 %d 件", collection, len(best))
+        return [(jid, rec) for jid, (_, rec) in best.items()]
+
+    def _cc_fetch_html(self, record: dict) -> str:
+        """WARC の該当レコードだけを Range 取得して HTML を返す。"""
+        try:
+            offset = int(record["offset"])
+            length = int(record["length"])
+        except (KeyError, TypeError, ValueError):
+            return ""
+        url = self.CC_DATA_URL.format(filename=record["filename"])
+        # Accept-Encoding: identity 必須 (gzip 許可だと S3 が SlowDown 503 を返す)
+        headers = {
+            "Range": f"bytes={offset}-{offset + length - 1}",
+            "Accept-Encoding": "identity",
+        }
+        for attempt in range(3):
+            try:
+                res = requests.get(url, headers=headers, timeout=self.TIMEOUT)
+                if res.status_code in (200, 206) and res.content[:2] == b"\x1f\x8b":
+                    raw = gzip.decompress(res.content)
+                    break
+                self.logger.info(
+                    "WARC 取得リトライ (%s): %s", res.status_code, record.get("url")
+                )
+            except Exception as exc:  # 通信エラー / gzip 破損
+                self.logger.info("WARC 取得エラー %s: %s", record.get("url"), exc)
+            time.sleep(1.0 + attempt * 2)
+        else:
+            self.error_count += 1
+            return ""
+
+        parts = raw.split(b"\r\n\r\n", 2)
+        if len(parts) < 3:
+            return ""
+        m = re.search(rb"charset=([\w-]+)", parts[1], re.I)
+        charset = m.group(1).decode("ascii", "ignore") if m else "utf-8"
+        try:
+            return parts[2].decode(charset, "replace")
+        except LookupError:
+            return parts[2].decode("utf-8", "replace")
+
+    def _cc_get_text(self, url: str) -> str:
+        # CC インデックスは混雑時に 502/503/504 を返すので数回リトライする
+        for attempt in range(3):
+            try:
+                res = requests.get(url, timeout=(10, 60))
+                if res.status_code == 200:
+                    return res.text
+                if res.status_code == 404:  # 該当クロールに 1 件も無い
+                    return ""
+                self.logger.info("Common Crawl インデックス応答 %s: %s", res.status_code, url)
+            except requests.RequestException as exc:
+                self.logger.info("Common Crawl インデックス取得エラー %s: %s", url, exc)
+            time.sleep(2.0 + attempt * 3)
+        return ""
+
+    # ---------------------------------------------------------- #
+    #  求人詳細ページのパース (live / Common Crawl 共通)           #
+    # ---------------------------------------------------------- #
+    @staticmethod
+    def _jsonld_title(soup: BeautifulSoup) -> str:
+        for sc in soup.select('script[type="application/ld+json"]'):
+            try:
+                obj = json.loads(sc.string or "")
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and obj.get("@type") == "JobPosting":
+                return _clean(obj.get("title"))
+        return ""
+
+    def _parse_detail(
+        self, soup: BeautifulSoup, url: str, list_info: dict[str, str], source: str
+    ) -> dict | None:
         data: dict = {Schema.URL: url}
         data["求人ID"] = list_info.get("求人ID", "")
-        data["求人タイトル"] = list_info.get("求人タイトル", "")
+        data["求人タイトル"] = list_info.get("求人タイトル", "") or self._jsonld_title(soup)
+        data["取得ソース"] = source
 
         # 企業名: 詳細ページ h1 を優先（NEW/締切間近などの付随表示が混ざらない）
         h1 = soup.select_one(
