@@ -7054,4 +7054,4 @@ sites:
     url: "https://page.line.me/"
     schedule: "0 2 1 * *"
     enabled: true
-    terms_url: ""
+    terms_url: "https://terms.line.me/line_terms?lang=ja"
