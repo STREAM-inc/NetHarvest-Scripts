@@ -5,9 +5,13 @@ doda — 転職求人サイト doda（デューダ）スクレイパー
     - doda 全求人一覧 (JobSearchList.action) → 各求人詳細 (-tab__jd/) の会社概要と募集要項
 
 取得フロー:
-    [A] 本番サイトに届く場合 (live)
-        1. 引数 url の一覧ページ (?page=N) を巡回し、article 単位で求人カードを検出
-        2. 各求人の詳細ページ (-tab__jd/) を取得
+    [A] 本番サイトに届く場合 (live: NordVPN 経由の worker など)
+        1. 引数 url の一覧ページを巡回し、article 単位で求人カードを検出
+           ページ送りはパス形式 (.../JobSearchList/-page__N/)。?page=N は無視されて
+           1 ページ目が返るため使わない。次ページはページャのリンクから辿る。
+        2. 各求人の詳細ページ (-tab__jd/) を取得。詳細が取れない場合も一覧カードの
+           情報 (企業名/タイトル/勤務地/給与/事業 等) で出力する (取得ソース=live:list)
+        3. live で 1 件も取れなければ [B] に切り替える
     [B] 本番サイトが Akamai に遮断される場合 (Common Crawl フォールバック)
         doda.jp は AWS 系 egress から全パスで HTTP/2 INTERNAL_ERROR (Akamai の IP 遮断)
         になり、requests / Playwright のどちらでも取得できない (2026-12 実測)。
@@ -87,9 +91,15 @@ class DodaScraper(StaticCrawler):
 
     DELAY = 1.0
     TIMEOUT = 30
-    # 本番サイトの疎通確認は短いタイムアウト・リトライ無しで行う
-    # (Akamai 遮断時は HTTP/2 エラー or 無応答になり、既定リトライだと数分待たされる)
-    LIVE_PROBE_TIMEOUT = (5, 10)
+    # 本番サイトのタイムアウト。NordVPN 経由だと初回応答が遅いことがあるため
+    # 読み取りは長めにし、疎通確認は LIVE_PROBE_ATTEMPTS 回まで試す。
+    # (AWS egress のように Akamai に遮断される環境では HTTP/2 エラー / 無応答になる)
+    LIVE_PROBE_TIMEOUT = (8, 20)
+    LIVE_PROBE_ATTEMPTS = 2
+    # 一覧の 1 ページあたりの件数 (総件数からページ数を推定するのに使う)
+    PER_PAGE = 50
+    # 詳細ページの取得失敗がこの回数続いたら、詳細を諦めて一覧の情報だけで出力する
+    LIVE_DETAIL_FAIL_LIMIT = 5
 
     # ---- Common Crawl フォールバックの設定 ----
     CC_FALLBACK = True
@@ -118,17 +128,22 @@ class DodaScraper(StaticCrawler):
     def parse(self, url: str) -> Generator[dict, None, None]:
         seen_ids: set[str] = set()
 
-        first = self._get_live(self._page_url(url, 1))
-        if first is not None and first.select('a[href*="JobSearchDetail/j_jid"]'):
-            self.logger.info("本番サイトから取得します: %s", url)
-            yield from self._crawl_live(url, first, seen_ids)
-            return
+        first, first_url = self._probe_live(url)
+        if first is not None:
+            self.logger.info("本番サイトから取得します: %s", first_url)
+            live_count = 0
+            for item in self._crawl_live(first_url, first, seen_ids):
+                live_count += 1
+                yield item
+            if live_count:
+                return
+            self.logger.warning("本番サイトから 1 件も取得できませんでした。")
 
         if not self.CC_FALLBACK:
-            self.logger.error("本番サイトに到達できず、Common Crawl フォールバックも無効です")
+            self.logger.error("本番サイトから取得できず、Common Crawl フォールバックも無効です")
             return
         self.logger.warning(
-            "本番サイトに到達できません (Akamai による実行元 IP の遮断)。"
+            "本番サイトから取得できません (Akamai による実行元 IP の遮断など)。"
             "Common Crawl のアーカイブから取得します。"
         )
         yield from self._crawl_common_crawl(url, seen_ids)
@@ -136,74 +151,152 @@ class DodaScraper(StaticCrawler):
     # ---------------------------------------------------------- #
     #  [A] 本番サイト                                             #
     # ---------------------------------------------------------- #
-    @staticmethod
-    def _page_url(url: str, page: int) -> str:
-        parts = urllib.parse.urlsplit(url)
-        query = dict(urllib.parse.parse_qsl(parts.query))
-        query["page"] = str(page)
-        return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
+    def _live_session(self) -> requests.Session:
+        sess = getattr(self, "_live_sess", None)
+        if sess is None:
+            sess = requests.Session()
+            sess.headers.update(LIVE_HEADERS)
+            self._live_sess = sess
+        return sess
 
-    def _get_live(self, url: str) -> BeautifulSoup | None:
-        """本番サイトを取得する。遮断済みと判定したら以降は通信しない。"""
+    def _probe_live(self, url: str) -> tuple[BeautifulSoup | None, str]:
+        """引数 url の一覧 1 ページ目を取得し、求人カードがあれば (soup, 最終URL) を返す。
+
+        NordVPN などの経路では一時的な無応答・接続リセットが起こるため数回試す。
+        """
+        for attempt in range(self.LIVE_PROBE_ATTEMPTS):
+            res = self._fetch_live(url, probe=True)
+            if res is not None:
+                soup = BeautifulSoup(res.text, "html.parser")
+                if soup.select('a[href*="JobSearchDetail/j_jid"]'):
+                    return soup, res.url or url
+                self.logger.warning(
+                    "本番サイトの一覧に求人リンクがありません (status=%s, %d bytes): %s",
+                    res.status_code, len(res.text), res.url,
+                )
+            if getattr(self, "_live_blocked", False):
+                break
+            time.sleep(3.0 + attempt * 3)
+        return None, url
+
+    def _fetch_live(self, url: str, probe: bool = False) -> requests.Response | None:
+        """本番サイトを取得する。403/429 が続いたら以降は通信しない。"""
         if getattr(self, "_live_blocked", False):
             return None
         try:
-            res = requests.get(url, headers=LIVE_HEADERS, timeout=self.LIVE_PROBE_TIMEOUT)
-        except requests.RequestException as exc:
-            self._live_blocked = True
-            self.logger.warning("本番サイト取得エラー %s: %s", url, exc)
-            return None
-        if res.status_code != 200:
-            self.logger.warning("本番サイト応答 %s: %s", res.status_code, url)
-            if res.status_code in (403, 429):
+            res = self._live_session().get(url, timeout=self.LIVE_PROBE_TIMEOUT)
+        except requests.Timeout as exc:
+            # Akamai の IP 遮断は無応答 (タイムアウト) になる。疎通確認では再試行しない
+            self.logger.warning("本番サイト タイムアウト %s: %s", url, exc)
+            if probe:
                 self._live_blocked = True
             return None
-        return BeautifulSoup(res.text, "html.parser")
+        except requests.RequestException as exc:
+            self.logger.warning("本番サイト取得エラー %s: %s", url, exc)
+            return None
+        if res.status_code == 200:
+            if not res.encoding or res.encoding.lower() == "iso-8859-1":
+                res.encoding = "utf-8"
+            self._live_denied = 0
+            return res
+        self.logger.warning("本番サイト応答 %s: %s", res.status_code, url)
+        if res.status_code in (403, 429):
+            self._live_denied = getattr(self, "_live_denied", 0) + 1
+            if probe or self._live_denied >= 3:
+                self._live_blocked = True
+            else:
+                time.sleep(10.0)
+        return None
+
+    def _get_live(self, url: str) -> BeautifulSoup | None:
+        res = self._fetch_live(url)
+        return BeautifulSoup(res.text, "html.parser") if res is not None else None
+
+    @staticmethod
+    def _page_url(url: str, page: int) -> str:
+        """一覧の N ページ目の URL。
+
+        doda の一覧はパス形式 (.../JobSearchList/<条件>/-page__N/) でページ送りする。
+        ?page=N は無視されて 1 ページ目が返るため使わない (旧版は 1 ページ目固定になっていた)。
+        """
+        parts = urllib.parse.urlsplit(url)
+        path = re.sub(r"-page__\d+/?", "", parts.path)
+        if page <= 1:
+            return urllib.parse.urlunsplit(parts._replace(path=path))
+        if path.endswith(".action"):
+            # 条件なしの JobSearchList.action はパス形式の一覧と同じ
+            path = path[: -len(".action")] + "/"
+        if not path.endswith("/"):
+            path += "/"
+        return urllib.parse.urlunsplit(parts._replace(path=f"{path}-page__{page}/"))
+
+    @staticmethod
+    def _next_page_url(soup: BeautifulSoup, current_url: str, page: int) -> str | None:
+        """ページャのリンクから page+1 ページ目の URL を探す (無ければ None)。"""
+        pat = re.compile(rf"(?:-page__|[?&]page=){page + 1}(?:/|&|$)")
+        for a in soup.select("a[href]"):
+            href = a.get("href", "")
+            if "JobSearchList" in href and pat.search(href):
+                return urllib.parse.urljoin(current_url, href)
+        return None
+
+    def _detect_total_pages(self, soup: BeautifulSoup) -> int | None:
+        # __NEXT_DATA__ の totalCount (検索条件に一致する求人総数) を優先
+        nd = soup.select_one("script#__NEXT_DATA__")
+        if nd and nd.string:
+            m = re.search(r'"initialJobCountData":\{"totalCount":(\d+)', nd.string) or re.search(
+                r'"totalCount":(\d+)', nd.string
+            )
+            if m and int(m.group(1)) > 0:
+                total = int(m.group(1))
+                self.total_items = total
+                return -(-total // self.PER_PAGE)
+        max_p = 0
+        for a in soup.select('a[href*="JobSearchList"]'):
+            m = re.search(r"(?:-page__|page=)(\d+)", a.get("href", ""))
+            if m:
+                max_p = max(max_p, int(m.group(1)))
+        return max_p or None
 
     def _crawl_live(
         self, url: str, first: BeautifulSoup, seen_ids: set[str]
     ) -> Generator[dict, None, None]:
         total_pages = self._detect_total_pages(first)
         if total_pages:
-            self.total_items = total_pages * 50
+            if not self.total_items:
+                self.total_items = total_pages * self.PER_PAGE
             self.logger.info(
-                "doda 総ページ数: %d / 推定求人件数: 約 %d 件", total_pages, self.total_items
+                "doda 総ページ数: %d / 求人件数: 約 %d 件", total_pages, self.total_items
             )
         max_page = total_pages or 10000
 
         page = 1
+        page_url = url
+        soup: BeautifulSoup | None = first
         consecutive_empty = 0
 
         while page <= max_page and consecutive_empty < 5:
-            if page == 1:
-                soup = first
-            else:
+            if page > 1:
                 time.sleep(self.DELAY)
-                soup = self._get_live(self._page_url(url, page))
-            if soup is None:
-                consecutive_empty += 1
-                page += 1
-                continue
+                soup = self._get_live(page_url)
+            if getattr(self, "_live_blocked", False):
+                self.logger.warning("本番サイトに遮断されたため一覧巡回を終了します (page=%d)", page)
+                break
 
-            articles = soup.select("article")
-            if not articles:
-                consecutive_empty += 1
-                page += 1
-                continue
-            consecutive_empty = 0
-
+            articles = soup.select("article") if soup is not None else []
+            new_ids = 0
             for art in articles:
-                yield from self._process_article(art, seen_ids, url)
+                before = len(seen_ids)
+                yield from self._process_article(art, seen_ids, page_url)
+                new_ids += len(seen_ids) - before
+            # 新しい求人が無い = 取得失敗 / 範囲外 / ページ送りが効いていない
+            consecutive_empty = 0 if new_ids else consecutive_empty + 1
 
+            next_url = (
+                self._next_page_url(soup, page_url, page) if soup is not None else None
+            ) or self._page_url(url, page + 1)
             page += 1
-
-    def _detect_total_pages(self, soup: BeautifulSoup) -> int | None:
-        max_p = 0
-        for a in soup.select('a[href*="JobSearchList.action"]'):
-            m = re.search(r"page=(\d+)", a.get("href", ""))
-            if m:
-                max_p = max(max_p, int(m.group(1)))
-        return max_p or None
+            page_url = next_url
 
     def _process_article(
         self, article, seen_ids: set[str], base_url: str
@@ -252,11 +345,25 @@ class DodaScraper(StaticCrawler):
             elif t == "対象":
                 list_info["_対象_list"] = c
 
-        time.sleep(self.DELAY)
-        soup = self._get_live(detail_url)
+        soup = None
+        if getattr(self, "_detail_fail_streak", 0) < self.LIVE_DETAIL_FAIL_LIMIT:
+            time.sleep(self.DELAY)
+            soup = self._get_live(detail_url)
+            self._detail_fail_streak = 0 if soup is not None else (
+                getattr(self, "_detail_fail_streak", 0) + 1
+            )
+            if self._detail_fail_streak == self.LIVE_DETAIL_FAIL_LIMIT:
+                self.logger.warning(
+                    "詳細ページの取得失敗が %d 回続いたため、以降は一覧の情報だけで出力します",
+                    self.LIVE_DETAIL_FAIL_LIMIT,
+                )
         if soup is None:
-            return
-        item = self._parse_detail(soup, detail_url, list_info, "live")
+            # 詳細が取れなくても一覧カードの情報 (企業名/勤務地/給与/事業 等) で出力する
+            soup = BeautifulSoup("", "html.parser")
+            source = "live:list"
+        else:
+            source = "live"
+        item = self._parse_detail(soup, detail_url, list_info, source)
         if item:
             yield item
 
@@ -443,11 +550,15 @@ class DodaScraper(StaticCrawler):
                 body_text = body_text[len(title):].strip()
             found_sections[title] = body_text
 
+        list_fallback = {
+            "仕事内容": "_仕事_list", "対象となる方": "_対象_list",
+            "勤務地": "_勤務地_list", "給与": "_給与_list",
+        }
         for col in (
             "仕事内容", "対象となる方", "勤務地", "勤務時間",
             "給与", "待遇・福利厚生", "休日・休暇",
         ):
-            data[col] = found_sections.get(col, "")
+            data[col] = found_sections.get(col, "") or list_info.get(list_fallback.get(col, ""), "")
 
         # 雇用形態: 詳細セクション → 一覧タグの順でフォールバック
         data["雇用形態"] = (
