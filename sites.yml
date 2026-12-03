@@ -7266,3 +7266,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://messe.nikkei.co.jp/rule.html"
+
+  - site_id: jewa
+    name: "日本配線システム工業会 会員一覧"
+    module: "corporate.jewa"
+    url: "https://www.jewa.or.jp/about/list/list_a.html"
+    schedule: null
+    enabled: true
+    terms_url: "https://www.jewa.or.jp/"
