@@ -2140,6 +2140,15 @@ sites:
     terms_url: "https://www.green-japan.com/contents/terms"
 
 #220
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:7e392f5ae3c55d21dd9927cabec24e752f71ebbb72e7ad1cdb1855a930895afe"
+      reviewer: "stuser"
+      confirmer: "李"
+      reviewed_at: "2026-12-03T02:09:05+00:00"
+      reason: "この条文は会員に対する禁止条文であり、会員でなければ該当しない。"
   - site_id: ipros
     name: "ipros"
     module: "corporate.ipros"
