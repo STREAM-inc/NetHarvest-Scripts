@@ -3237,10 +3237,22 @@ sites:
     module: "jobs.web_3"
     url: "https://www.shigotoarimasu.com/"
     schedule: "20 13 15-21 * SAT"
-    enabled: true
+    enabled: false
     terms_url: "https://www.shigotoarimasu.com/article/303"
 
 #334
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "宮下"
+      reviewed_at: "2026-12-03T04:00:28+00:00"
+      reason: "(1) 本サイト上のコンテンツ、または本サイトを通じて入手可能な情報や内容について、私的使用の範囲を超えて、許可なく複製・収集・加工・配布・監視・出版・販売・流用・転載・公衆への送信ならびに配信を行う行為
+
+(2) 本サイト上のコンテンツ、または本サイトを通じて入手可能な情報や内容について、許可なく営利・営業活動または商用目的で複製・収集・加工・配布・監視・出版・販売・流用・転載・提供・公衆への送信ならびに配信を行う行為
+
+(3) クローラー、スパイダー、bot等の自動化された手段を用いて、本サイトの情報を継続的または大量に取得・抽出・収集する行為"
   - site_id: noxgroup
     name: "ノックスグループ"
     module: "nightlife.noxgroup"
