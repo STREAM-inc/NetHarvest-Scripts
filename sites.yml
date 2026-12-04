@@ -7301,3 +7301,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.jewa.or.jp/"
+
+  - site_id: job_sul
+    name: "ジョブスル（建築建設）"
+    module: "jobs.job_sul"
+    url: "https://job-sul.com/tokai/building"
+    schedule: null
+    enabled: true
+    terms_url: "https://job-sul.com/p/terms"
