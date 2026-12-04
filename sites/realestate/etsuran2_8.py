@@ -1,53 +1,48 @@
 # -*- coding: utf-8 -*-
 """
 国土交通省 建設業者・宅建業者等企業情報検索システム【宅地建物取引業者】
-    全国 47 都道府県 / 新規免許 (更新回数 (1)) かつ 最初の免許年月日が令和8年以降のみ
+    全国 47 都道府県 / 新規免許 (更新回数 (1)) かつ 最初の免許年月日が指定範囲のもの
 
 対象サイト: https://etsuran2.mlit.go.jp/TAKKEN/takkenKensaku.do
 出典      : 国土交通省 建設業者・宅建業者等企業情報検索システム、PDL1.0
             (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
 
-既存サイト mlit_takken と同一の画面 (都道府県プルダウン kenCode → 検索 →
-結果一覧 table.re_disp + ページ送り pageListNo1 → 商号リンクで詳細 → 前画面に戻る)
-・同一の出力カラムを対象にするが、Playwright のクリック操作ではなく
-その画面遷移が送信している Struts の POST をそのまま再現する (= StaticCrawler)。
+STREAMREQ-33595: 最初の免許年月日 2024-11-27〜2025-12-31 (R06年11月27日〜R07年12月31日)
+の範囲に変更 (以前は令和8年以降)。範囲は FIRST_DATE_MIN / FIRST_DATE_MAX で指定する。
 
 取得フロー:
     1. takkenKensaku.do (GET) で検索フォーム form#tkModel の初期値を取得
     2. 47 都道府県それぞれについて CMD=search を POST
        (kenCode=都道府県 / dispCount=50。並び順は既定のまま = 免許行政庁→免許証番号の昇順)
     3. CMD=selectPage + pageListNo1/dispPage で全ページを「最終ページ → 1 ページ目」の
-       降順に走査する (新規免許は番号が大きく最終ページ側に固まるため初回 yield が速い)
+       降順に走査する (新しい免許は番号が大きく最終ページ側に固まる)
     4. 一覧の免許証番号列 (例 "(01)第010286号") の括弧内=更新回数が 1 の行だけ
        詳細 tkGaiyo.do を POST で取得する (知事免許・国土交通大臣免許とも同じ扱い)
-    5. 詳細の「最初の免許年月日」が令和8年 (R08年) 以降のものだけを 1 件ずつ即 yield
+    5. 詳細の「最初の免許年月日」が範囲内のものだけを 1 件ずつ即 yield
+       (範囲より新しいものは出力しないが、打ち切りの連続数にも数えない)
 
 ページ送りの検証と都道府県単位のリトライ:
     - selectPage の応答で選択中ページ (pageListNo1) が要求ページと一致しない、
       一覧行が 0 行、または走査行数が「検索結果件数」と一致しない場合は
       ページ送りが止まったとみなし、その都道府県を検索からやり直す (最大 PREF_ATTEMPTS 回)。
-    - 都道府県ごとに「検索結果件数 / 一覧で走査した件数 / 新規(1)行数 / 詳細取得数 /
-      出力件数」をログに残す。
-    - リトライ上限に達した都道府県は残りの都道府県を取得し終えた後に例外で報告する。
 
 詳細取得の打ち切り (高速化):
     免許証番号は免許行政庁ごとに付与順の連番のため、番号の降順に見ていくと
     最初の免許年月日も (免許換え等の例外を除き) 降順に並ぶ。同一都道府県・同一免許行政庁で
-    「令和8年より前」の (1) 行が OLD_STREAK_LIMIT 件連続したら、その行政庁の残り (より古い番号)
-    の詳細取得を省略する (一覧の走査自体は件数検証のため最後まで行う)。
-    OLD_STREAK_LIMIT = None で無効化でき、その場合は (1) 行すべての詳細を開く。
+    「範囲の下限より前」の (1) 行が OLD_STREAK_LIMIT 件連続したら、その行政庁の残り
+    (より古い番号) の詳細取得を省略する (一覧の走査自体は件数検証のため最後まで行う)。
 
 注意:
     - 並び替え (免許証番号の降順ソート) はページ間で行が重複し取得漏れが出るため指定しない。
     - kenCode は「事務所の所在地」での絞り込みのため、国土交通大臣免許の業者は複数の
-      都道府県でヒットする。1 業者が複数事務所を持つと同一都道府県内でも複数行になる。
-      取得項目はすべて業者単位 (詳細ページ) のため、詳細キーで全国通しの重複排除をする。
+      都道府県でヒットする。詳細キーで全国通しの重複排除をする。
     - 都道府県 / 住所 = 詳細の「主たる事務所の所在地」(本店)、都道府県コード = 検索に
-      使った都道府県コード。大臣免許では両者が一致しないことがある。
+      使った都道府県コード。
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import sys
 import time
@@ -88,17 +83,24 @@ MAX_ATTEMPTS = 3
 # ページ送りが止まった都道府県を検索からやり直す上限
 PREF_ATTEMPTS = 3
 
-# 備考の指示: 対象は最初の免許年月日が令和8年 (R08年) 以降
-MIN_REIWA_YEAR = 8
-# 詳細取得の打ち切り: 同一行政庁で令和8年より前の (1) 行がこの件数連続したら残りを省略
+# 対象: 最初の免許年月日がこの範囲 (両端含む)
+FIRST_DATE_MIN = dt.date(2024, 11, 27)
+FIRST_DATE_MAX = dt.date(2025, 12, 31)
+# 詳細取得の打ち切り: 同一行政庁で範囲の下限より前の (1) 行がこの件数連続したら残りを省略
 OLD_STREAK_LIMIT: Optional[int] = 50
 
 # 免許証番号の括弧内 (更新回数) が 1 の行だけを対象にする
 LICENSE_FIRST_RE = re.compile(r"[(（]\s*0?1\s*[)）]")
-LICENSE_NO_RE = re.compile(r"第\s*(\d+)\s*号")
 DETAIL_KEY_RE = re.compile(r"js_ShowDetail\(\s*'([^']+)'\s*\)")
 PREF_RE = re.compile(r"^(北海道|東京都|京都府|大阪府|.{2,3}県)")
-REIWA_RE = re.compile(r"(?:R|Ｒ|令和)\s*(\d+|元)\s*年")
+WAREKI_RE = re.compile(
+    r"(R|Ｒ|令和|H|Ｈ|平成|S|Ｓ|昭和)\s*(\d+|元)\s*年\s*(\d+)\s*月\s*(\d+)\s*日"
+)
+ERA_BASE = {
+    "R": 2018, "Ｒ": 2018, "令和": 2018,
+    "H": 1988, "Ｈ": 1988, "平成": 1988,
+    "S": 1925, "Ｓ": 1925, "昭和": 1925,
+}
 
 
 class _PageStall(Exception):
@@ -126,17 +128,34 @@ def _split_pref(address: str) -> Tuple[str, str]:
     return m.group(1), addr[m.end():].strip()
 
 
-def _is_reiwa8_or_later(date_text: str) -> bool:
-    """"R08年01月15日" / "令和8年…" が令和8年以降なら True (平成・昭和は False)。"""
-    m = REIWA_RE.search(_norm(date_text))
+def _parse_wareki(date_text: str) -> Optional[dt.date]:
+    """"R07年01月15日" / "令和7年1月15日" / "平成…" を date に。解釈できなければ None。"""
+    t = _norm(date_text)
+    t = t.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+    m = WAREKI_RE.search(t)
     if not m:
-        return False
-    year = 1 if m.group(1) == "元" else int(m.group(1))
-    return year >= MIN_REIWA_YEAR
+        return None
+    year = 1 if m.group(2) == "元" else int(m.group(2))
+    try:
+        return dt.date(ERA_BASE[m.group(1)] + year, int(m.group(3)), int(m.group(4)))
+    except ValueError:
+        return None
+
+
+def _date_position(date_text: str) -> int:
+    """範囲に対する位置: -1 = 下限より前 (または解釈不能), 0 = 範囲内, 1 = 上限より後。"""
+    d = _parse_wareki(date_text)
+    if d is None:
+        return -1
+    if d < FIRST_DATE_MIN:
+        return -1
+    if d > FIRST_DATE_MAX:
+        return 1
+    return 0
 
 
 class MlitTakkenNewLicenseNationwideScraper(StaticCrawler):
-    """宅地建物取引業者 — 全国の、新規免許 (1) かつ令和8年以降に最初の免許を受けた業者のみ"""
+    """宅地建物取引業者 — 全国の、新規免許 (1) かつ最初の免許年月日が指定範囲の業者のみ"""
 
     DELAY = 0.3  # 備考: サーバーが弱いので 200ms 以上空ける
     ITEM_DELAY = 0.0
@@ -242,7 +261,6 @@ class MlitTakkenNewLicenseNationwideScraper(StaticCrawler):
                 {
                     "detail_key": m.group(1),
                     "免許行政庁": _norm(tds[1].get_text()),
-                    # 備考の td[3] = 1 始まりの 3 列目 = 免許証番号
                     "免許証番号": _compact(tds[2].get_text()),
                     "名称": _norm(link.get_text()),
                 }
@@ -336,8 +354,8 @@ class MlitTakkenNewLicenseNationwideScraper(StaticCrawler):
         if total == 0:
             return
 
-        scanned = first_rows = fetched = yielded = 0
-        # (免許行政庁) → 令和8年より前の (1) 行の連続数。None = 打ち切り済み
+        scanned = first_rows = fetched = yielded = newer = 0
+        # (免許行政庁) → 範囲の下限より前の (1) 行の連続数。None = 打ち切り済み
         old_streak: Dict[str, Optional[int]] = {}
 
         for page_no in range(total_pages, 0, -1):
@@ -385,12 +403,17 @@ class MlitTakkenNewLicenseNationwideScraper(StaticCrawler):
                     continue
 
                 first_date = self._field(fields, "最初の免許年月日")["value"]
-                if not _is_reiwa8_or_later(first_date):
+                pos = _date_position(first_date)
+                if pos > 0:
+                    # 範囲より新しい: 出力しない・打ち切りの連続数にも数えない
+                    newer += 1
+                    continue
+                if pos < 0:
                     if OLD_STREAK_LIMIT is not None:
                         streak = (old_streak.get(authority) or 0) + 1
                         if streak >= OLD_STREAK_LIMIT:
                             self.logger.info(
-                                "%s / %s: 令和8年より前が %d 件連続 (直近 %s %s) → 以降の詳細取得を省略",
+                                "%s / %s: 下限より前が %d 件連続 (直近 %s %s) → 以降の詳細取得を省略",
                                 pref_name, authority, streak, row["免許証番号"], first_date,
                             )
                             old_streak[authority] = None
@@ -403,8 +426,8 @@ class MlitTakkenNewLicenseNationwideScraper(StaticCrawler):
                 yield self._build_item(url, pref_code, pref_name, row, fields)
 
         self.logger.info(
-            "%s (%s): 検索結果件数 %d / 一覧走査 %d 件 / (1)行 %d / 詳細取得 %d / 出力 %d",
-            pref_name, pref_code, total, scanned, first_rows, fetched, yielded,
+            "%s (%s): 検索結果件数 %d / 一覧走査 %d 件 / (1)行 %d / 詳細取得 %d / 範囲より新 %d / 出力 %d",
+            pref_name, pref_code, total, scanned, first_rows, fetched, newer, yielded,
         )
         if scanned != total:
             raise _PageStall(f"{pref_name}: 一覧走査 {scanned} 件 ≠ 検索結果件数 {total} 件")
