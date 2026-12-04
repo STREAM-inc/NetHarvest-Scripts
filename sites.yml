@@ -7171,11 +7171,11 @@ sites:
       approved_keywords:
         - "クローラー"
         - "クローラ"
-      terms_hash: "sha256:fcc5bc0dd1b72fb0a1e7fe586b77a60bcf42eb446b154c171cf0d7acd0a6dc09"
+      terms_hash: "sha256:fa1bbb8ca5c6e13f95ec9aa1c670e9ad1078298960d1142bffc4647a71f21038"
       reviewer: "stuser"
-      confirmer: "藤本"
-      reviewed_at: "2026-11-27T01:49:24+00:00"
-      reason: "クローラーを許可している"
+      confirmer: "松永"
+      reviewed_at: "2026-12-04T01:20:34+00:00"
+      reason: "クローラーを許可しているという文言がある"
 
   - site_id: kouseikyoku_ika
     name: "地方厚生局(医科・指定一覧・全国)"
