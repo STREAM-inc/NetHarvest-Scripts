@@ -2131,6 +2131,15 @@ sites:
     terms_url: "https://www.kaigokensaku.mhlw.go.jp/rule/"
 
 #219
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(本文が短い)"
+      terms_hash: "sha256:db7d1fda533c15e29ac2577a681f3e667165348576a0c8e53a58a2ec263ee416"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-04T01:26:38+00:00"
+      reason: "特に禁止されるような項目が見当たらないため"
   - site_id: green_japan
     name: "green_japan"
     module: "corporate.green_japan"
