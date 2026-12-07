@@ -118,7 +118,11 @@ class IprosScraper(StaticCrawler):
                         continue
 
                 # 次ページ判定
-                next_link = soup.find("a", string=re.compile(r"次へ"))
+                # 「次へ」は <a><span><span>次へ</span></span><svg/></a> の入れ子のため、
+                # find(string=...) では a タグに一致しない。a 配下の全テキストで判定する
+                next_link = next(
+                    (a for a in soup.select("a[href]") if "次へ" in a.get_text()), None
+                )
                 if not next_link or not next_link.get("href"):
                     break
                 page += 1
