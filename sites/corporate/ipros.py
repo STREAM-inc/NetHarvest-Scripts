@@ -9,6 +9,12 @@ IPROS ものづくり — 製造業向け企業情報スクレイパー
     業種一覧 → 業種ごとに /search/company/?business_class=N&p=K を全ページ巡回
     → 各企業の詳細ページ /company/detail/{id}/ を取得 → CSV出力
 
+実行時間と中断時の再開:
+    全件で 1 回 40 時間以上かかる。途中で止まった場合は、フレームワークの
+    取得キャッシュ (output/cache/ipros.sqlite3、正常完了時に削除・14日で失効) により、
+    再実行すると取得済みページは待ち時間なしで再生され、続きから実取得に戻る。
+    全件分のキャッシュは圧縮後 約0.8GB の見込みで、上限 (CACHE_MAX_MB=2048) に収まる。
+
 実行方法:
     python scripts/sites/corporate/ipros.py
     python bin/run_flow.py --site-id ipros
@@ -51,6 +57,9 @@ BUSINESS_CLASSES: list[tuple[int, str]] = [
     (200011, "実験器具・消耗品"), (200019, "受託研究"),
 ]
 
+# 一覧ページの取得失敗がこの回数連続したら、その業種を打ち切る
+MAX_LIST_FAILURES = 3
+
 POST_RE = re.compile(r"〒?\s*(\d{3}-?\d{4})")
 PREF_RE = re.compile(
     r"^(北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|"
@@ -80,11 +89,24 @@ class IprosScraper(StaticCrawler):
         for code, name in BUSINESS_CLASSES:
             self.logger.info("業種 [%s] %s 開始", code, name)
             page = 1
+            list_failures = 0
             while True:
                 list_url = f"{BASE_URL}/search/company/?business_class={code}&p={page}"
                 soup = self.get_soup(list_url)
                 if soup is None:
-                    break
+                    # 一時的な取得失敗で業種の残り全ページを捨てないよう、次ページへ進む。
+                    # 連続して失敗する場合はサイト側の障害とみなして業種を打ち切る
+                    list_failures += 1
+                    if list_failures >= MAX_LIST_FAILURES:
+                        self.logger.warning(
+                            "一覧の取得に %d 回連続で失敗したため業種 [%s] %s を %d ページ目で打ち切ります",
+                            list_failures, code, name, page,
+                        )
+                        break
+                    self.logger.warning("一覧の取得に失敗したためスキップします: %s", list_url)
+                    page += 1
+                    continue
+                list_failures = 0
 
                 items = soup.select("section.search-result-company-item")
                 if not items:
@@ -119,9 +141,9 @@ class IprosScraper(StaticCrawler):
 
                 # 次ページ判定
                 # 「次へ」は <a><span><span>次へ</span></span><svg/></a> の入れ子のため、
-                # find(string=...) では a タグに一致しない。a 配下の全テキストで判定する
+                # find(string=...) では a タグに一致しない。ページ送り領域の a 配下の全テキストで判定する
                 next_link = next(
-                    (a for a in soup.select("a[href]") if "次へ" in a.get_text()), None
+                    (a for a in soup.select(".pagination a[href]") if "次へ" in a.get_text()), None
                 )
                 if not next_link or not next_link.get("href"):
                     break
