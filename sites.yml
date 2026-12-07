@@ -7301,6 +7301,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.jewa.or.jp/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(本文が短い)"
+      terms_hash: "sha256:9b971e88258035b2e42764bf833752bbf42260dcfe76810c596a6af880c3f513"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-07T01:26:06+00:00"
+      reason: "規約上書かれてないため問題ないと判断"
 
   - site_id: job_sul
     name: "ジョブスル（建築建設）"
