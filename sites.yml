@@ -6181,6 +6181,14 @@ sites:
     schedule: null
     enabled: false
     terms_url: "https://prtimes.jp/main/html/kiyaku"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "李"
+      reviewed_at: "2026-12-07T02:05:22+00:00"
+      reason: "プログラムスクリプトに関しては、有害なものを対象に言及されており、STREAMのProgramはこれにあたらない。しかし、利用者の禁止事項に「営業活動、営利を目的にする利用を禁止」すると記載があり、利用の定義としてこのサイトを閲覧することも含まれると記載があることからこの場合このサイトから取った情報を営業リストに使用することはこの禁止事項に値する。"
 
   - site_id: press_2
     name: "@Press（アットプレス）"
