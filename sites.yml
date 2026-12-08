@@ -2942,10 +2942,18 @@ sites:
     module: "government.npo"
     url: "https://www.npo-homepage.go.jp/npoportal/"
     schedule: "0 9 1 * *"
-    enabled: true
+    enabled: false
     terms_url: "https://www.npo-homepage.go.jp/npoportal/create/agreement"
 
 #300
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "ガイ"
+      reviewed_at: "2026-12-08T09:23:40+00:00"
+      reason: "複製、改変、編集、頒布等を行わず"
   - site_id: kyujin
     name: "ほっとサーチ"
     module: "nightlife.kyujin"
