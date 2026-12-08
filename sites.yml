@@ -7376,3 +7376,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.jlma.or.jp/"
+
+  - site_id: mono_5
+    name: "イプロス 企業ごとの資料一覧"
+    module: "corporate.mono_5"
+    url: "https://mono.ipros.com/company/detail/"
+    schedule: null
+    enabled: true
+    terms_url: "https://my.ipros.com/legal/"
