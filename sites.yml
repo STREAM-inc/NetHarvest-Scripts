@@ -135,6 +135,16 @@ sites:
     terms_url: "https://hairlog.jp/terms"
 
 #14
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+        - "商用"
+      terms_hash: "sha256:e9da844916b43536b6ad80ea27d217e292b049c67115416d74828f4b993b8b7b"
+      reviewer: "stuser"
+      confirmer: "じゃん"
+      reviewed_at: "2026-12-08T02:14:11+00:00"
+      reason: "２件とも、書き込み内容について言及しており、取得に関しては問題なし。スクレイピングするにおいて問題ないと判断した。"
   - site_id: rakuten_beauty
     name: "楽天ビューティ"
     module: "beauty.rakuten_beauty"
