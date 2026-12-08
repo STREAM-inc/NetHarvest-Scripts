@@ -2,8 +2,11 @@
 ジョブスル（建築建設） — 建築・建設業界の地域別求人サイト (job-sul.com)
 
 取得対象:
-    - 建築建設カテゴリ (/{地域}/building) の全求人。地域版は東海 / 関西 / 関東
-      (sitemap.xml から /{地域}/building を自動検出。検出できない場合は既定 3 地域)
+    - 建築建設カテゴリ (/{地域}/building) の全地域版の全求人。地域版は東海 / 関西 / 関東
+      (トップページのリンク + sitemap.xml から /{地域}/building を自動検出。
+       検出できない場合は既定 3 地域)。各行に「地域版」列を付与
+    - トップページに地域選択 UI は無く /kansai/building へリダイレクトされるため、
+      全地域の列挙は実質 sitemap.xml が主ソース (2026-12 時点で 3 地域)
 
 取得フロー:
     1. 一覧ページ /{地域}/building を取得。「もっと見る」はクライアント側の表示切替で、
@@ -41,7 +44,11 @@ from bs4 import XMLParsedAsHTMLWarning
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 _DEFAULT_REGIONS = ["tokai", "kansai", "kanto"]
-_REGION_NAMES = {"tokai": "東海", "kansai": "関西", "kanto": "関東"}
+_REGION_NAMES = {
+    "tokai": "東海", "kansai": "関西", "kanto": "関東",
+    "hokkaido": "北海道", "tohoku": "東北", "hokuriku": "北陸", "koshinetsu": "甲信越",
+    "chugoku": "中国", "shikoku": "四国", "kyushu": "九州", "okinawa": "沖縄",
+}
 _PREFS = (
     "北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|"
     "神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|"
@@ -88,6 +95,15 @@ class JobSulCrawler(StaticCrawler):
         parts = [p for p in parsed.path.split("/") if p]
         region, category = (parts + ["", ""])[:2] if len(parts) >= 2 else ("", "building")
         regions = []
+        # 1) トップページ (地域選択) のリンク。トップは既定地域の一覧へリダイレクトされる
+        top = self.get_soup(urljoin(url, "/"))
+        if top is not None:
+            link_pat = re.compile(rf"^(?:https?://[^/]+)?/([a-z0-9-]+)/{re.escape(category)}/?$")
+            for a in top.find_all("a", href=True):
+                m = link_pat.match(a["href"].strip())
+                if m and m.group(1) not in regions:
+                    regions.append(m.group(1))
+        # 2) sitemap.xml の /{地域}/{category} (全地域版が列挙されている)
         soup = self.get_soup(urljoin(url, "/sitemap.xml"))
         if soup is not None:
             pat = re.compile(rf"^https?://[^/]+/([a-z0-9-]+)/{re.escape(category)}/?$")
@@ -95,6 +111,7 @@ class JobSulCrawler(StaticCrawler):
                 m = pat.match(loc.get_text(strip=True))
                 if m and m.group(1) not in regions:
                     regions.append(m.group(1))
+        self.logger.info("検出した地域版: %s", regions)
         if not regions:
             regions = list(_DEFAULT_REGIONS)
         if region:
