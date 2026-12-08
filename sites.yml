@@ -7360,3 +7360,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://my.ipros.com/legal/"
+
+  - site_id: jeda
+    name: "全日本電設資材卸業協同組合連合会 会員名簿"
+    module: "government.jeda"
+    url: "https://www.jeda.or.jp/meibo"
+    schedule: null
+    enabled: true
+    terms_url: "https://www.jeda.or.jp/"
