@@ -7368,3 +7368,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.jeda.or.jp/"
+
+  - site_id: jlma
+    name: "日本照明工業会 会員一覧"
+    module: "government.jlma"
+    url: "https://www.jlma.or.jp/about/kaiin.htm"
+    schedule: null
+    enabled: true
+    terms_url: "https://www.jlma.or.jp/"
