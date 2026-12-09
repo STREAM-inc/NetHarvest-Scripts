@@ -7452,3 +7452,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://job-sul.com/p/terms?from=/kansai/building"
+
+  - site_id: concafekyokai_2
+    name: "コンカフェ協会"
+    module: "nightlife.concafekyokai_2"
+    url: "https://concafekyokai.com/shop/search"
+    schedule: null
+    enabled: true
+    terms_url: "https://concafekyokai.com/base-terms"
