@@ -7480,3 +7480,12 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://concafekyokai.com/base-terms"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:d206493900a11bb2e3b8480d62f147994817e85560d7ffc1faea3ae6768bce22"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-09T05:13:40+00:00"
+      reason: "業務提携なので営利目的とした情報収集していないと判断し許可しました"
