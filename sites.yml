@@ -2865,6 +2865,15 @@ sites:
     terms_url: "https://www.wam.go.jp/content/wamnet/pcpub/syogai/shofukupubsys/shofukupubsys02.html"
 
 #291
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(本文が短い)"
+      terms_hash: "sha256:eb10f7d2dae90d528ad04fc5a372697e097498cfe66373472a370bd6f4d628ff"
+      reviewer: "stuser"
+      confirmer: "山村"
+      reviewed_at: "2026-12-09T01:58:26+00:00"
+      reason: "取得して利用する際は出典と、編集・加工を行った際は編集・加工したことを記載すること"
   - site_id: kenken
     name: "KenKen!"
     module: "construction.kenken"
