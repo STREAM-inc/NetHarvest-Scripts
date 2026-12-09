@@ -2266,6 +2266,15 @@ sites:
     terms_url: "https://www.hellowork.mhlw.go.jp/info/terms.html"
 
 #230
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:051688320ca8922cbd492bd3a8fd31e3b053dbb5eb9e0a842640fd9942381093"
+      reviewer: "stuser"
+      confirmer: "sado"
+      reviewed_at: "2026-12-09T01:39:12+00:00"
+      reason: "営利を目的とした登録　←登録が禁止されている。登録しなければOK"
   - site_id: getswork
     name: "getswork"
     module: "jobs.getswork"
