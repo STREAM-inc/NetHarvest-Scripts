@@ -7444,3 +7444,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://job-sul.com/p/terms?from=/kanto/building"
+
+  - site_id: job_sul_3
+    name: "ジョブスル（建築建設）【関西】"
+    module: "jobs.job_sul_3"
+    url: "https://job-sul.com/kansai/building"
+    schedule: null
+    enabled: true
+    terms_url: "https://job-sul.com/p/terms?from=/kansai/building"
