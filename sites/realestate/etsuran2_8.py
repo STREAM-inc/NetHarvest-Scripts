@@ -7,8 +7,8 @@
 出典      : 国土交通省 建設業者・宅建業者等企業情報検索システム、PDL1.0
             (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
 
-STREAMREQ-33595: 最初の免許年月日 2024-11-27〜2025-12-31 (R06年11月27日〜R07年12月31日)
-の範囲に変更 (以前は令和8年以降)。範囲は FIRST_DATE_MIN / FIRST_DATE_MAX で指定する。
+最初の免許年月日 2025-12-01〜2026-12-31（STREAMREQ-35666: 2026年分を含めるため上限を拡張）
+(R07年12月01日〜R08年12月31日)。範囲は FIRST_DATE_MIN / FIRST_DATE_MAX で指定する。
 
 取得フロー:
     1. takkenKensaku.do (GET) で検索フォーム form#tkModel の初期値を取得
@@ -84,8 +84,8 @@ MAX_ATTEMPTS = 3
 PREF_ATTEMPTS = 3
 
 # 対象: 最初の免許年月日がこの範囲 (両端含む)
-FIRST_DATE_MIN = dt.date(2024, 11, 27)
-FIRST_DATE_MAX = dt.date(2025, 12, 31)
+FIRST_DATE_MIN = dt.date(2025, 12, 1)
+FIRST_DATE_MAX = dt.date(2026, 12, 31)
 # 詳細取得の打ち切り: 同一行政庁で範囲の下限より前の (1) 行がこの件数連続したら残りを省略
 OLD_STREAK_LIMIT: Optional[int] = 50
 
