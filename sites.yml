@@ -7436,3 +7436,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.gas.or.jp/policy/"
+
+  - site_id: job_sul_2
+    name: "ジョブスル（建築建設）【関東】"
+    module: "jobs.job_sul_2"
+    url: "https://job-sul.com/kanto/building"
+    schedule: null
+    enabled: true
+    terms_url: "https://job-sul.com/p/terms?from=/kanto/building"
