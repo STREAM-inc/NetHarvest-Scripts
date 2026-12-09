@@ -6,8 +6,9 @@
     - 店舗名 / 名称_カナ / TEL / 営業時間 / 定休日 / 住所 / 都道府県 / サイト定義業種
 
 取得フロー:
-    1. sitemap.xml から求人詳細URLを収集（約295件）
-    2. 求人詳細の motion.shop_detail 内 dl/dt/dd から店舗情報を抽出
+    1. sitemap.xml（サイトマップインデックス）→ sitemap-jobs-active.xml から求人詳細URLを収集（約335件）
+    2. 求人詳細の .shop_detail 内 dl/dt/dd から店舗情報を抽出
+       TEL は求人ページでは JS 描画のため、リンク先の店舗情報ページ (/introduce/...) から取得
     3. 店舗名 + 住所 + TEL で重複排除（1店舗1行）
 
 実行方法:
@@ -24,7 +25,7 @@ import xml.etree.ElementTree as ET
 from copy import copy
 from pathlib import Path
 from typing import Generator
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 _project_root = Path(__file__).resolve().parent.parent.parent.parent
 if str(_project_root) not in sys.path:
@@ -146,26 +147,52 @@ class YorunabiScraper(StaticCrawler):
         if self._JOB_URL_RE.match(normalized):
             return [normalized]
 
-        sitemap_url = seed_url if seed_url.endswith(".xml") else self.SITEMAP_URL
+        sitemap_url = seed_url if seed_url.endswith(".xml") else urljoin(seed_url, "/sitemap.xml")
         return self._collect_sitemap_job_urls(sitemap_url)
 
-    def _collect_sitemap_job_urls(self, sitemap_url: str) -> list[str]:
+    def _fetch_sitemap_root(self, sitemap_url: str):
         try:
             response = self.session.get(sitemap_url, timeout=self.TIMEOUT)
             response.raise_for_status()
-            root = ET.fromstring(response.content)
+            return ET.fromstring(response.content)
         except Exception as e:
             self.logger.warning("サイトマップ取得失敗: %s (%s)", sitemap_url, e)
+            return None
+
+    def _collect_sitemap_job_urls(self, sitemap_url: str) -> list[str]:
+        root = self._fetch_sitemap_root(sitemap_url)
+        if root is None:
             return []
 
+        # sitemap.xml はサイトマップインデックス (jobs-active / jobs-ended / stores / lists)。
+        # 掲載中求人 (jobs-active) を優先し、無ければ jobs を含む子サイトマップ全てを使う。
+        if root.tag.endswith("sitemapindex"):
+            children = [
+                urljoin(sitemap_url, node.text.strip())
+                for node in root.findall("sm:sitemap/sm:loc", self._SITEMAP_NS)
+                if node.text
+            ]
+            job_maps = [c for c in children if "jobs-active" in c] or [
+                c for c in children if "job" in c
+            ]
+            self.logger.info("子サイトマップ: %s", job_maps)
+            urls: list[str] = []
+            for child in job_maps:
+                child_root = self._fetch_sitemap_root(child)
+                if child_root is not None:
+                    urls.extend(self._extract_job_locs(child_root))
+            return list(dict.fromkeys(urls))
+
+        return list(dict.fromkeys(self._extract_job_locs(root)))
+
+    def _extract_job_locs(self, root) -> list[str]:
         loc_nodes = root.findall(".//sm:loc", self._SITEMAP_NS)
         urls = [node.text.strip() for node in loc_nodes if node.text]
-        job_urls = [
+        return [
             u
             for u in urls
             if self._JOB_URL_RE.match(u) and urlparse(u).netloc == "yorumachi.jp"
         ]
-        return list(dict.fromkeys(job_urls))
 
     def _parse_job_page(self, job_url: str, soup: BeautifulSoup) -> dict | None:
         labels = self._extract_shop_detail_labels(soup)
@@ -173,6 +200,10 @@ class YorunabiScraper(StaticCrawler):
         name, kana = self._split_name_kana(name_raw)
         address = labels.get("住所", "")
         tel = self._extract_tel(soup)
+        if not tel:
+            # 求人ページの応募電話番号は JS で後から描画されるため静的HTMLには無い。
+            # リンク先の店舗情報ページ (/introduce/...) には tel: リンクで平文掲載されている。
+            tel = self._extract_tel_from_store_page(job_url, soup)
 
         if not name:
             self.logger.warning("店舗名が空です: %s", job_url)
@@ -245,6 +276,20 @@ class YorunabiScraper(StaticCrawler):
             anchor.decompose()
         return self._clean_address(dd_copy.get_text(" ", strip=True))
 
+    def _extract_tel_from_store_page(self, job_url: str, soup: BeautifulSoup) -> str:
+        anchor = soup.find("a", href=re.compile(r"/introduce/.+\.html$"))
+        if anchor is None:
+            return ""
+        store_url = urljoin(job_url, anchor["href"])
+        try:
+            store_soup = self.get_soup(store_url)
+        except Exception as e:
+            self.logger.warning("店舗ページ取得失敗: %s (%s)", store_url, e)
+            return ""
+        if store_soup is None:
+            return ""
+        return self._extract_tel(store_soup)
+
     def _extract_tel(self, soup: BeautifulSoup) -> str:
         for anchor in soup.find_all("a", href=True):
             href = anchor.get("href", "")
@@ -305,7 +350,7 @@ if __name__ == "__main__":
     seed = (
         YorunabiScraper.SAMPLE_SEED
         if use_sample
-        else YorunabiScraper.SITEMAP_URL
+        else "https://yorumachi.jp/sitemap.xml"
     )
 
     scraper = YorunabiScraper()
