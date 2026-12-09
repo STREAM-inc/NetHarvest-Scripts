@@ -159,10 +159,21 @@ sites:
     module: "beauty.minimo"
     url: "https://minimodel.jp/"
     schedule: "50 1 1-7 * SAT"
-    enabled: true
+    enabled: false
     terms_url: "https://minimodel.jp/policy/minimo"
 
 #16
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "滝田"
+      reviewed_at: "2026-12-09T04:52:49+00:00"
+      reason: "出会い目的などの営利の条件の多くを回避していますが、「その他の法令やminimo利用規約に違反する行為」とあり、これは以下の内容に当たるため禁止だと考えます。
+ユーザーは、本アプリおよび本アプリの情報を、書面による弊社からの事前の承諾なしに、無断で複製、転載、再配布などをする行為をしてはならないものとします。
+
+以上により禁止だと判断しました。"
   - site_id: goonet
     name: "グーネット"
     module: "auto.goonet"
