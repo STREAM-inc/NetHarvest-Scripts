@@ -7419,3 +7419,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://my.ipros.com/legal/"
+
+  - site_id: gas
+    name: "日本ガス協会 ガス事業者検索"
+    module: "government.gas"
+    url: "https://www.gas.or.jp/jigyosya/"
+    schedule: null
+    enabled: true
+    terms_url: "https://www.gas.or.jp/policy/"
