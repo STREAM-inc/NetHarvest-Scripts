@@ -3055,6 +3055,12 @@ sites:
     terms_url: "https://demae-can.com/navigate/termsofuse"
 
 #306
+    terms_manual_approval:
+      reviewed_url: "https://demae-can.com/navigate/termsofuse"
+      reviewer: "stuser"
+      confirmer: "滝田"
+      reviewed_at: "2026-12-09T05:15:10+00:00"
+      reason: "利用者は会員と記載があったため、アクセスするひとに利用規約はあってはまらないから。"
   - site_id: jadma
     name: "JADMA 正会員一覧"
     module: "corporate.jadma"
