@@ -6630,6 +6630,15 @@ sites:
     schedule: "0 9 21 * *"
     enabled: true
     terms_url: "https://colorfulcorp.co.jp/terms/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:806174bbc98723265ed87480061c82b0fd3a7141f4c41d3922796bb0f3456f8f"
+      reviewer: "stuser"
+      confirmer: "李"
+      reviewed_at: "2026-12-10T02:24:24+00:00"
+      reason: "この条文は、このサイトを利用する「ユーザー」向けの条文であり、ユーザーとは、このサイトに登録している人であると定義されている。そのためこの条文はSTREAMの自動取得後の営利的利用を禁止するものではない。"
 
   - site_id: epark_3
     name: "EPARKくすりの窓口"
