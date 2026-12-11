@@ -4406,6 +4406,14 @@ sites:
     schedule: null
     enabled: false
     terms_url: "https://i2fas.mhlw.go.jp/termsofuse.htm"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "佐渡"
+      reviewed_at: "2026-12-11T02:52:34+00:00"
+      reason: "「利用者は営利目的での複製・頒布等、再利用しないことに同意するものとします。」"
 
   - site_id: jaia
     name: "日本アミューズメント産業協会"
