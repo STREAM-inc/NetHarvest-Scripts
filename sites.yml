@@ -6689,6 +6689,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://en-gage.net/user/terms/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:bd91fb8af800fe7f558e984f5c518833edc7efcdfcc0c9f0190d3ae2ebb235ce"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-11T09:13:27+00:00"
+      reason: "業務提携のため営利ではなく情報共有のため問題ないと判断しました"
 
   - site_id: fc_hikaku
     name: "フランチャイズ比較ネット"
