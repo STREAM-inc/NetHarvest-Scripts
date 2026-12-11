@@ -5765,6 +5765,15 @@ sites:
     schedule: "0 9 1 * *"
     enabled: false
     terms_url: "https://www.sanpainet.or.jp/content.php?id=2"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-11T01:54:40+00:00"
+      reason: "https://www2.sanpainet.or.jp/zyohou/common/attention.htm
+本HPのデータはさんぱいくんのデータを使用しており、上記規約にスクレイピング、クロールの禁止が明記されているため。"
 
   - site_id: tsukulink_6
     name: "ツクリンク全件"
