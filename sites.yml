@@ -7547,3 +7547,11 @@ sites:
       confirmer: "松永"
       reviewed_at: "2026-12-09T05:13:40+00:00"
       reason: "業務提携なので営利目的とした情報収集していないと判断し許可しました"
+
+  - site_id: mapion_3
+    name: "マピオン電話帳_興信所探偵事務所_全国"
+    module: "service.mapion_3"
+    url: "https://www.mapion.co.jp/phonebook/M10037/"
+    schedule: null
+    enabled: true
+    terms_url: "https://help.mapion.co.jp/mapionterms.html"
