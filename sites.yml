@@ -7563,3 +7563,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.houjin-bangou.nta.go.jp/riyokiyaku/index.html"
+
+  - site_id: weddingpark
+    name: "ウエディングパーク 結婚式場一覧"
+    module: "service.weddingpark"
+    url: "https://www.weddingpark.net/"
+    schedule: null
+    enabled: true
+    terms_url: "https://group.weddingpark.net/site/rule/"
