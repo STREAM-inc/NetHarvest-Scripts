@@ -7571,3 +7571,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://group.weddingpark.net/site/rule/"
+
+  - site_id: labs
+    name: "技工士ドットコム 歯科技工所検索"
+    module: "medical.labs"
+    url: "https://labs.giko4.com/#area"
+    schedule: null
+    enabled: true
+    terms_url: "https://giko4.com/"
