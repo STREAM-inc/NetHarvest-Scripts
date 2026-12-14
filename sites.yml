@@ -7555,3 +7555,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://help.mapion.co.jp/mapionterms.html"
+
+  - site_id: houjin_bangou_3
+    name: "国税庁　法人番号公表サイト（山梨県全件30列）"
+    module: "government.houjin_bangou_3"
+    url: "https://www.houjin-bangou.nta.go.jp/download/"
+    schedule: null
+    enabled: true
+    terms_url: "https://www.houjin-bangou.nta.go.jp/riyokiyaku/index.html"
