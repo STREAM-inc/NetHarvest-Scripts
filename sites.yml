@@ -7595,3 +7595,11 @@ sites:
     schedule: null
     enabled: false
     terms_url: ""
+
+  - site_id: gominavi_3
+    name: "ゴミナビ"
+    module: "service.gominavi_3"
+    url: "https://gominavi.com/area_top.php?c=1"
+    schedule: null
+    enabled: true
+    terms_url: "https://gominavi.com/rule.php"
