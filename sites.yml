@@ -7603,3 +7603,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://gominavi.com/rule.php"
+
+  - site_id: ihinseiri_agent_2
+    name: "遺品整理エージェント"
+    module: "service.ihinseiri_agent_2"
+    url: "https://www.ihinseiri-agent.com/area/"
+    schedule: null
+    enabled: true
+    terms_url: "https://www.ihinseiri-agent.com/aboutus/"
