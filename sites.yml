@@ -7587,3 +7587,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.jdla.gr.jp/"
+
+  - site_id: epress_design
+    name: "EPRESS DESIGN 制作実績"
+    module: "service.epress_design"
+    url: "https://www.epress-iflag.jp/designsample"
+    schedule: null
+    enabled: false
+    terms_url: ""
