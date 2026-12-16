@@ -1454,6 +1454,12 @@ sites:
     terms_url: "https://www.hospita.jp/about/terms-of-use"
 
 #142
+    terms_manual_approval:
+      reviewed_url: "https://www.hospita.jp/about/terms-of-use"
+      reviewer: "stuser"
+      confirmer: "宮下"
+      reviewed_at: "2026-12-16T01:24:09+00:00"
+      reason: "テスト"
   - site_id: caferun
     name: "カフェるん"
     module: "portal.caferun"
