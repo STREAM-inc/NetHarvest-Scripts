@@ -7637,6 +7637,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://gominavi.com/rule.php"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:8a0fb6b15372b307ab591c93a0e01b7f0a01d77fed70f7620245d0a278baaede"
+      reviewer: "stuser"
+      confirmer: "神谷"
+      reviewed_at: "2026-12-16T03:48:40+00:00"
+      reason: "「営利」と記載の項目は、該当サイト内の口コミに対する言及分となっていたため、スクレイピングに関する言及はなかった。"
 
   - site_id: ihinseiri_agent_2
     name: "遺品整理エージェント"
