@@ -4366,6 +4366,16 @@ sites:
     schedule: "0 9 * * 2"
     enabled: false
     terms_url: "https://www.onecareer.jp/infos/terms"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:2760005e01efae56c6307cb417b463d778c2952184e288ac8e8f62a6ec597d58"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-16T01:35:44+00:00"
+      reason: "営業、宣伝、広告、勧誘その他営利を目的とする行為（弊社が別途認めたものを除きます。）
+こちらに関しては、社内分析、営業リスト作成、顧客納品など、実際の用途が規約・許諾の範囲に収まる判断しスクレイピングを大丈夫と判断しました"
 
   - site_id: bunnabi_2028
     name: "ブンナビ"
