@@ -1470,6 +1470,14 @@ sites:
       confirmer: "宮下"
       reviewed_at: "2026-12-16T01:24:09+00:00"
       reason: "テスト"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "宮下"
+      reviewed_at: "2026-12-16T02:04:38+00:00"
+      reason: "却下"
   - site_id: caferun
     name: "カフェるん"
     module: "portal.caferun"
