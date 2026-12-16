@@ -7613,6 +7613,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://giko4.com/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(規約の目次ページ)"
+      terms_hash: "sha256:5e20714534840dbc6779c579d54367d78845527b9efd1af0a3d33cd27a0fd73b"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-16T05:50:33+00:00"
+      reason: "特に禁止事項にかかわる部分は見当たらなかった。"
 
   - site_id: jdla
     name: "日本歯科技工所協会 会員紹介"
