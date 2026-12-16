@@ -7267,8 +7267,18 @@ sites:
     module: "jobs.dorapita_2"
     url: "https://dorapita.com/search"
     schedule: null
-    enabled: true
+    enabled: false
     terms_url: "https://dorapita.com/static/terms"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-16T06:15:43+00:00"
+      reason: "ドラピタの利用目的（求職活動における情報支援）の範囲を超えて、営利を目的として、求人情報を収集する行為
+
+営利を目的とした情報収集が禁止事項に引っかかると判断"
 
   - site_id: indoor_golf_navi
     name: "INDOOR GOLF NAVI"
