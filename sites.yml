@@ -6473,6 +6473,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://miraiyu.co.jp/service-statement/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:3353bb3704dde594846544e584e7baae6a86591bf4714a57fe0238ef8c42457f"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-16T06:27:12+00:00"
+      reason: "会員登録したユーザーにかかわる規約のため抵触しないと判断"
 
   - site_id: tsukulink_13
     name: "ツクリンク【佐賀】"
