@@ -5569,6 +5569,16 @@ sites:
     schedule: "0 9 1 * *"
     enabled: false
     terms_url: "https://travel.rakuten.co.jp/info/agreement.html"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "商用"
+      terms_hash: "sha256:4974358fcd7cc6ade5fb9d903299c3a5b90c30dd5c07d699145c5d1c119f6e42"
+      reviewer: "stuser"
+      confirmer: "じゃん"
+      reviewed_at: "2026-12-16T09:36:30+00:00"
+      reason: "ツアーの開催、他者への転売、その他商用目的で「楽天トラベル」を利用する行為。
+大丈夫そうでした。商品は使ってない。利用方法は自分たちの持っているデータを検証とか分析で利用している、"
 
   - site_id: e_nenpi_6
     name: "e燃費"
