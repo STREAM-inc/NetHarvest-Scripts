@@ -1098,6 +1098,16 @@ sites:
     terms_url: "https://cdn.p.recruit.co.jp/terms/car-t-1008/index.html"
 
 #108
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:50eb91a9856f76bc5fa17278d87c223647c22ee816c8e34102c134def2c41296"
+      reviewer: "stuser"
+      confirmer: "神谷"
+      reviewed_at: "2026-12-16T01:29:17+00:00"
+      reason: "第８条（禁止事項）　(3) 本サイトの運営を妨げるような行為。について
+画像や説明文は保存せず、価格、年式などの事実情報に絞り、低頻度のアクセスであれば、規約に抵触しないと考えた。"
   - site_id: cabaito
     name: "キャバイト求人"
     module: "nightlife.cabaito"
