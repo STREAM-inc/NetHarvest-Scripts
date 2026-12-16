@@ -5856,6 +5856,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.denko-navi.com/policy?policy_no=9"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:12203b492f6469f488b64ccced293141f9bacb7972ea403733f387571b725f2b"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-16T06:26:12+00:00"
+      reason: "会員登録したユーザーのみにかかわる禁止事項のため抵触しないと判断した。"
 
   - site_id: kenshoku_bank
     name: "建職バンク"
