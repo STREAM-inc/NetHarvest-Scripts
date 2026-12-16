@@ -7630,6 +7630,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.jdla.gr.jp/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(本文が短い)"
+      terms_hash: "sha256:115a07f602dfda71642a7bc8dbd61ffe29027ef6289912f949074b5e37f8d992"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-16T05:53:17+00:00"
+      reason: "特に禁止事項にかかわる部分は見当たらなかった。"
 
   - site_id: epress_design
     name: "EPRESS DESIGN 制作実績"
