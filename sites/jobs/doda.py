@@ -51,6 +51,7 @@ import requests
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
+from src.framework.base import is_blank_html
 from src.framework.dynamic import DynamicCrawler
 from src.const.schema import Schema
 
@@ -186,10 +187,13 @@ class DodaScraper(DynamicCrawler):
     PER_PAGE = 50
 
     # ---- 画面ありブラウザの設定 ----
-    NAV_TIMEOUT_MS = 45_000
-    # 1 ページの取得を試す回数と、失敗したときの待ち秒数 (回数に比例して延ばす)
-    FETCH_ATTEMPTS = 3
+    NAV_TIMEOUT_MS = 30_000
+    # 1 ページの取得を試す回数と、失敗したときの待ち秒数 (回数に比例して延ばす)。
+    # 詳細は件数が多く、遮断中に 1 件ずつ長く待たないよう少なめにする
+    FETCH_ATTEMPTS = {"list": 3, "detail": 2}
     RETRY_WAIT = 10.0
+    # 掲載終了の求人の詳細は 410、存在しないページは 404。取得失敗には数えない
+    NOT_FOUND_STATUSES = (404, 410)
     # 詳細ページの取得失敗がこの回数続いたら、ブラウザを起動し直して待つ
     DETAIL_FAIL_LIMIT = 10
     BROWSER_RESTART_WAIT = 300.0
@@ -330,28 +334,35 @@ class DodaScraper(DynamicCrawler):
         script = _JS_COMPACT_LIST if kind == "list" else _JS_COMPACT_DETAIL
         self._not_found = False
 
+        attempts = self.FETCH_ATTEMPTS[kind]
+
         def _fetch() -> str | None:
             last_error: Exception | None = None
-            for attempt in range(self.FETCH_ATTEMPTS):
+            for attempt in range(attempts):
                 if attempt:
                     time.sleep(self.RETRY_WAIT * attempt)
                 try:
                     self.logger.info("取得中 (Playwright): %s", url)
                     res = self.page.goto(url, wait_until="domcontentloaded", timeout=self.NAV_TIMEOUT_MS)
                     status = res.status if res is not None else 0
-                    if status == 404:  # 掲載終了など。取得失敗には数えない
-                        self.logger.info("ページがありません (404): %s", url)
+                    if status in self.NOT_FOUND_STATUSES:
+                        self.logger.info("ページがありません (%d): %s", status, url)
                         self._not_found = True
                         return None
                     if status != 200:
                         raise RuntimeError(f"status={status}")
                     if kind == "list":
-                        return self.page.evaluate(script)
-                    return self.page.evaluate(script, list(SECTION_LABELS))
+                        html = self.page.evaluate(script)
+                    else:
+                        html = self.page.evaluate(script, list(SECTION_LABELS))
+                    # 必要な要素が 1 つも無い 200 (ブロック画面など) は取得失敗として扱う
+                    if is_blank_html(html):
+                        raise RuntimeError("ページに求人の内容がありません")
+                    return html
                 except Exception as exc:
                     last_error = exc
                     self.logger.warning(
-                        "取得失敗 (%d/%d) %s: %s", attempt + 1, self.FETCH_ATTEMPTS, url,
+                        "取得失敗 (%d/%d) %s: %s", attempt + 1, attempts, url,
                         str(exc).splitlines()[0][:200],
                     )
             raise RuntimeError(f"取得できませんでした: {url}") from last_error
@@ -373,7 +384,7 @@ class DodaScraper(DynamicCrawler):
     def _page_url(url: str, page: int) -> str:
         """一覧の N ページ目の URL (?page=N。他のクエリはそのまま残す)。"""
         parts = urllib.parse.urlsplit(url)
-        query = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query) if k != "page"]
+        query = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True) if k != "page"]
         if page > 1:
             query.append(("page", str(page)))
         return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
@@ -414,8 +425,13 @@ class DodaScraper(DynamicCrawler):
                         page, self.BROWSER_RESTART_WAIT,
                     )
                     time.sleep(self.BROWSER_RESTART_WAIT)
-                    self._restart_browser()
-                    soup = self._get_compact(page_url, "list")
+                    try:
+                        self._restart_browser()
+                        soup = self._get_compact(page_url, "list")
+                    except Exception as exc:
+                        # 起動し直せなければ、ここまでに集めた一覧で詳細の取得に進む
+                        self.logger.error("ブラウザを起動し直せませんでした。一覧の巡回を終えます: %s", exc)
+                        break
             new_cards = 0
             for art in soup.select("article") if soup is not None else []:
                 info = self._list_info(art, seen_ids)
