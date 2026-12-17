@@ -5,17 +5,23 @@ doda — 転職求人サイト doda（デューダ）スクレイパー
     - doda 全求人一覧 (JobSearchList.action) → 各求人詳細 (-tab__jd/) の会社概要と募集要項
 
 取得フロー:
-    [A] 本番サイトに届く場合 (live: NordVPN 経由の worker など)
-        1. 引数 url の一覧ページを巡回し、article 単位で求人カードを検出
-           ページ送りはパス形式 (.../JobSearchList/-page__N/)。?page=N は無視されて
-           1 ページ目が返るため使わない。次ページはページャのリンクから辿る。
-        2. 各求人の詳細ページ (-tab__jd/) を取得。詳細が取れない場合も一覧カードの
+    [A] 本番サイト (画面ありの Chromium で取得)
+        doda.jp は Akamai の Bot 対策で、requests やヘッドレスブラウザからのアクセスに
+        応答しない (タイムアウト / ERR_HTTP2_PROTOCOL_ERROR)。画面ありのブラウザなら
+        取得できるため、Linux (worker) では仮想ディスプレイ Xvfb を立てて
+        headless=False の Chromium で取得する (2026-12 実測)。
+        1. 一覧を ?page=N で 1 ページ目から最終ページまで巡回し、求人カードを集める
+           (2026-12 時点のページャは ?page=N。パス形式の -page__N/ は 404 になる)。
+           一覧を先に集め切るのは、数日かかる詳細取得の途中で一覧の並びがずれて
+           求人を取りこぼすのを減らすため。
+        2. 各求人の詳細ページ (-tab__jd/) を取得する。詳細が取れない場合は一覧カードの
            情報 (企業名/タイトル/勤務地/給与/事業 等) で出力する (取得ソース=live:list)
-        3. live で 1 件も取れなければ [B] に切り替える
-    [B] 本番サイトが Akamai に遮断される場合 (Common Crawl フォールバック)
-        doda.jp は AWS 系 egress から全パスで HTTP/2 INTERNAL_ERROR (Akamai の IP 遮断)
-        になり、requests / Playwright のどちらでも取得できない (2026-12 実測)。
-        その場合は Common Crawl のインデックスから求人詳細ページを列挙し、
+        3. 一覧の 1 ページ目が取れなければ [B] に切り替える
+        取得した HTML はパースに使う部分だけに縮めて基盤の fetch キャッシュに残す
+        (全件で数日かかるため、中断後の再実行で取得済みページを早送りできるようにする。
+        ページ全体だとキャッシュの上限 2GB をすぐ超える)。
+    [B] 本番サイトに届かない場合 (Common Crawl フォールバック)
+        Common Crawl のインデックスから求人詳細ページを列挙し、
         WARC を Range 取得して同じパーサで解析する (カバー範囲は CC のクロール分のみ)。
     共通: 企業名 (h1) と会社概要 DL（事業概要/所在地/代表者/従業員数/資本金/設立/企業URL 等）、
           募集要項セクション（仕事内容/勤務地/勤務時間/雇用形態/給与/待遇/休日 等）を抽出
@@ -27,7 +33,10 @@ doda — 転職求人サイト doda（デューダ）スクレイパー
 
 import gzip
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -40,20 +49,14 @@ if str(_project_root) not in sys.path:
 
 import requests
 from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
 
-from src.framework.static import StaticCrawler
+from src.framework.base import is_blank_html
+from src.framework.dynamic import DynamicCrawler
 from src.const.schema import Schema
 
 
 JID_PATTERN = re.compile(r"j_jid__(\d+)")
-LIVE_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "ja,en-US;q=0.8,en;q=0.6",
-}
 
 PREF_PATTERN = re.compile(
     r"^(北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|"
@@ -79,6 +82,178 @@ EMPLOYMENT_TAGS = {
     "アルバイト・パート", "アルバイト", "パート",
 }
 
+# 募集要項のうち出力に使う見出し (詳細ページの縮約でもこの見出しだけを残す)
+SECTION_LABELS = (
+    "仕事内容", "対象となる方", "勤務地", "勤務時間",
+    "雇用形態", "給与", "待遇・福利厚生", "休日・休暇",
+)
+
+# 共通: 文字列の HTML エスケープと、テキストノードを " " でつなぐ処理
+# (BeautifulSoup の get_text(" ") と同じ区切りになるようにする)
+_JS_HELPERS = r"""
+const esc = s => String(s ?? "").replace(/[&<>"]/g,
+    c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+// 表示後に付け足される「続きを見る」「続きを読む」ボタンは本文ではないので除く
+// (サーバーが返す HTML には無く、旧版の requests 取得の結果にも入っていなかった)
+const texts = el => {
+    if (!el) return "";
+    el = el.cloneNode(true);
+    el.querySelectorAll("button").forEach(b => {
+        if (/^続きを(見る|読む)$/.test(b.textContent.trim())) b.remove();
+    });
+    const out = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) out.push(w.currentNode.nodeValue);
+    return out.join(" ");
+};
+"""
+
+# 一覧ページを縮約する: 総件数 + 求人カードのうちパースに使う要素だけ
+_JS_COMPACT_LIST = "() => {" + _JS_HELPERS + r"""
+    const nd = document.querySelector("script#__NEXT_DATA__");
+    const m = nd && (nd.textContent.match(/"initialJobCountData":\{"totalCount":(\d+)/)
+                     || nd.textContent.match(/"totalCount":(\d+)/));
+    const parts = [`<div id="nh-total" data-total="${m ? m[1] : ""}"></div>`];
+    for (const a of document.querySelectorAll("article")) {
+        const link = a.querySelector('a[href*="JobSearchDetail/j_jid"]');
+        if (!link) continue;
+        const h2 = a.querySelector(".jobCard-header__link h2");
+        const p = a.querySelector(".jobCard-header__link p");
+        const tags = [...a.querySelectorAll(".jobCard-tag")]
+            .map(t => `<span class="jobCard-tag">${esc(t.textContent)}</span>`).join("");
+        const infos = [...a.querySelectorAll("ul.jobCard-infoList > li dl.jobCard-info")].map(dl => {
+            const t = dl.querySelector(".jobCard-info__title");
+            const c = dl.querySelector(".jobCard-info__content");
+            return t && c ? `<li><dl class="jobCard-info"><dt class="jobCard-info__title">${esc(t.textContent)}</dt>`
+                + `<dd class="jobCard-info__content">${esc(c.textContent)}</dd></dl></li>` : "";
+        }).join("");
+        parts.push(`<article><div class="jobCard-header__link"><a href="${esc(link.getAttribute("href"))}">`
+            + `<h2>${esc(h2 ? h2.textContent : "")}</h2><p>${esc(p ? p.textContent : "")}</p></a></div>`
+            + `${tags}<ul class="jobCard-infoList">${infos}</ul></article>`);
+    }
+    return "<html><body>" + parts.join("") + "</body></html>";
+}"""
+
+# 詳細ページを縮約する: 企業名 h1 / 募集要項の対象見出し / 会社概要 DL / JobPosting のタイトル
+_JS_COMPACT_DETAIL = "(labels) => {" + _JS_HELPERS + r"""
+    const parts = [];
+    const h1 = document.querySelector(
+        "h1.jobSearchDetail-heading__title, h1[class*='jobSearchDetail-heading__title']");
+    if (h1) parts.push(`<h1 class="jobSearchDetail-heading__title">${esc(h1.textContent)}</h1>`);
+    for (const sec of document.querySelectorAll(".jobSearchDetail-sectionItem")) {
+        const t = sec.querySelector("h3, h2");
+        const title = t ? t.textContent.replace(/\s+/g, " ").trim() : "";
+        if (!labels.includes(title)) continue;
+        // 見出しを除いた本文 (パース側は「見出し + 本文」から先頭の見出しを外して使う)
+        const body = sec.cloneNode(true);
+        body.querySelector("h3, h2").remove();
+        parts.push(`<div class="jobSearchDetail-sectionItem"><h3>${esc(title)}</h3>`
+            + `<div>${esc(texts(body))}</div></div>`);
+    }
+    for (const dl of document.querySelectorAll("dl[class*='DescriptionList']")) {
+        const dts = [...dl.querySelectorAll("dt")];
+        const dds = [...dl.querySelectorAll("dd")];
+        parts.push('<dl class="DescriptionList">' + dts.map((dt, i) =>
+            `<dt>${esc(dt.textContent)}</dt><dd>${esc(texts(dds[i]))}</dd>`).join("") + "</dl>");
+    }
+    for (const sc of document.querySelectorAll('script[type="application/ld+json"]')) {
+        try {
+            const obj = JSON.parse(sc.textContent);
+            if (obj && obj["@type"] === "JobPosting") {
+                const ld = JSON.stringify({"@type": "JobPosting", "title": obj.title || ""});
+                parts.push(`<script type="application/ld+json">${ld.replace(/</g, "\\u003c")}</script>`);
+                break;
+            }
+        } catch (e) {}
+    }
+    return "<html><body>" + parts.join("") + "</body></html>";
+}"""
+
+
+# ---- 規約の取得条件 (sites.yml の terms_manual_approval, 2026-11-24 目視承認) ----
+# - 事業概要は取得禁止 → 事業内容の列は常に空にする
+# - 従業員数・資本金・売上高・平均年齢は値をそのまま出さず、規模の範囲で出す
+#   (範囲の区切りは 2026-12-17 にメインオーナーが決定)
+# 読み取れない値は範囲にできないので空にする (元の値は出力しない)
+_YEN_UNITS = {"兆": 10**12, "億": 10**8, "憶": 10**8, "千万": 10**7, "百万": 10**6, "万": 10**4, "千": 10**3}
+# 単位 (億・万など) 付きは「円」が無くても金額とみなす (「3億3000万」「117億」)。
+# ただし外貨 (「4,698億米ドル」「100万USドル」) は円に直せないので読まない
+_YEN_PATTERN = re.compile(
+    # 単位の並びはアトミックグループにして、外貨の後戻り一致 (「1億2,000万米ドル」→「1億2,000」) を防ぐ
+    r"(?>(?:\d[\d,，]*(?:\.\d+)?\s*(?:兆|億|憶|千万|百万|万|千)\s*)+(?:\d[\d,，]*\s*)?)(?:円)?"
+    r"(?!\s*(?:米|US|ＵＳ|ドル|ﾄﾞﾙ|ユーロ|ポンド|元|ウォン|[A-Za-z]))"
+    r"|\d[\d,，]*(?:\.\d+)?\s*円"
+)
+_YEN_PART = re.compile(r"(\d[\d,，]*(?:\.\d+)?)\s*(兆|億|憶|千万|百万|万|千)?")
+# 「1万2000名」「1.2万人」のように「万」を使う書き方も読む
+_EMP_PATTERN = re.compile(
+    r"((?:\d[\d,，]*(?:\.\d+)?\s*万\s*)?\d[\d,，]*|\d[\d,，]*(?:\.\d+)?\s*万)\s*(?:名|人)"
+    r"|^\s*(\d[\d,，]*)\s*$"
+)
+_AGE_PATTERN = re.compile(r"(\d{2}(?:\.\d+)?)\s*歳")
+
+# (下限, ラベル) を小さい順に並べる。値が下限以上の最後の区分になる。
+# 一番下の区分の下限未満 (従業員 0 人・資本金 0 円など) は空にする
+EMP_RANGES = [
+    (1, "1～4人"), (5, "5～9人"), (10, "10～19人"), (20, "20～29人"), (30, "30～49人"),
+    (50, "50～99人"), (100, "100～299人"), (300, "300～999人"), (1000, "1000～4999人"),
+    (5000, "5000人以上"),
+]
+CAP_RANGES = [
+    (1, "1000万円未満"), (10**7, "1000万～3000万円未満"), (3 * 10**7, "3000万～5000万円未満"),
+    (5 * 10**7, "5000万～1億円未満"), (10**8, "1億～3億円未満"), (3 * 10**8, "3億～10億円未満"),
+    (10**9, "10億～100億円未満"), (10**10, "100億円以上"),
+]
+SALES_RANGES = [
+    (1, "1億円未満"), (10**8, "1億～10億円未満"), (10**9, "10億～50億円未満"),
+    (5 * 10**9, "50億～100億円未満"), (10**10, "100億～500億円未満"),
+    (5 * 10**10, "500億～1000億円未満"), (10**11, "1000億～1兆円未満"), (10**12, "1兆円以上"),
+]
+AGE_RANGES = [
+    (0, "25歳未満"), (25, "25～29歳"), (30, "30～34歳"), (35, "35～39歳"),
+    (40, "40～44歳"), (45, "45～49歳"), (50, "50歳以上"),
+]
+
+
+def _to_range(value: float | None, ranges: list[tuple[float, str]]) -> str:
+    if value is None or value < ranges[0][0]:
+        return ""
+    label = ""
+    for lower, name in ranges:
+        if value >= lower:
+            label = name
+    return label
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", "").replace("，", ""))
+
+
+def _parse_yen(text: str) -> int | None:
+    """「100億9918万4000円」「84,100百万円」等の最初の金額を円に直す (複数年度なら先頭)。"""
+    m = _YEN_PATTERN.search(text or "")
+    if not m:
+        return None
+    total = 0.0
+    for num, unit in _YEN_PART.findall(m.group(0)):
+        total += _num(num) * _YEN_UNITS.get(unit, 1)
+    return int(total)
+
+
+def _parse_employees(text: str) -> int | None:
+    m = _EMP_PATTERN.search(text or "")
+    if not m:
+        return None
+    total = 0.0
+    for num, unit in _YEN_PART.findall(m.group(1) or m.group(2)):
+        total += _num(num) * _YEN_UNITS.get(unit, 1)
+    return int(total)
+
+
+def _parse_age(text: str) -> float | None:
+    m = _AGE_PATTERN.search(text or "")
+    return _num(m.group(1)) if m else None
+
 
 def _clean(s) -> str:
     if s is None:
@@ -86,20 +261,32 @@ def _clean(s) -> str:
     return re.sub(r"\s+", " ", str(s)).strip()
 
 
-class DodaScraper(StaticCrawler):
+class DodaScraper(DynamicCrawler):
     """doda（デューダ）求人スクレイパー"""
 
-    DELAY = 1.0
+    # 実取得どうしの最小間隔 (秒)。キャッシュの早送り中は待たない
+    REQUEST_INTERVAL = 1.0
+    DELAY = 0.0
     TIMEOUT = 30
-    # 本番サイトのタイムアウト。NordVPN 経由だと初回応答が遅いことがあるため
-    # 読み取りは長めにし、疎通確認は LIVE_PROBE_ATTEMPTS 回まで試す。
-    # (AWS egress のように Akamai に遮断される環境では HTTP/2 エラー / 無応答になる)
-    LIVE_PROBE_TIMEOUT = (8, 20)
-    LIVE_PROBE_ATTEMPTS = 2
-    # 一覧の 1 ページあたりの件数 (総件数からページ数を推定するのに使う)
+    # 一覧の 1 ページあたりの件数 (総件数からページ数を求めるのに使う)
     PER_PAGE = 50
-    # 詳細ページの取得失敗がこの回数続いたら、詳細を諦めて一覧の情報だけで出力する
-    LIVE_DETAIL_FAIL_LIMIT = 5
+
+    # ---- 画面ありブラウザの設定 ----
+    NAV_TIMEOUT_MS = 30_000
+    # 1 ページの取得を試す回数と、失敗したときの待ち秒数 (回数に比例して延ばす)。
+    # 詳細は件数が多く、遮断中に 1 件ずつ長く待たないよう少なめにする
+    FETCH_ATTEMPTS = {"list": 3, "detail": 2}
+    RETRY_WAIT = 10.0
+    # 掲載終了の求人の詳細は 410、存在しないページは 404。取得失敗には数えない
+    NOT_FOUND_STATUSES = (404, 410)
+    # 詳細ページの取得失敗がこの回数続いたら、ブラウザを起動し直して待つ
+    DETAIL_FAIL_LIMIT = 10
+    BROWSER_RESTART_WAIT = 300.0
+    # ブラウザの起動し直しがこの回数を超えたら、以降は一覧の情報だけで出力する
+    BROWSER_RESTART_LIMIT = 5
+    # fetch キャッシュのキーに含める版。縮約の形を変えたら上げる (古いキャッシュを使わない)
+    CACHE_VARIANT = "doda-compact-v1"
+    XVFB_DISPLAYS = range(90, 120)
 
     # ---- Common Crawl フォールバックの設定 ----
     CC_FALLBACK = True
@@ -128,11 +315,11 @@ class DodaScraper(StaticCrawler):
     def parse(self, url: str) -> Generator[dict, None, None]:
         seen_ids: set[str] = set()
 
-        first, first_url = self._probe_live(url)
-        if first is not None:
-            self.logger.info("本番サイトから取得します: %s", first_url)
+        first = self._get_compact(self._page_url(url, 1), "list")
+        if first is not None and first.select("article"):
+            self.logger.info("本番サイトから取得します (画面ありブラウザ): %s", url)
             live_count = 0
-            for item in self._crawl_live(first_url, first, seen_ids):
+            for item in self._crawl_live(url, first, seen_ids):
                 live_count += 1
                 yield item
             if live_count:
@@ -143,177 +330,227 @@ class DodaScraper(StaticCrawler):
             self.logger.error("本番サイトから取得できず、Common Crawl フォールバックも無効です")
             return
         self.logger.warning(
-            "本番サイトから取得できません (Akamai による実行元 IP の遮断など)。"
+            "本番サイトから取得できません (Akamai による遮断など)。"
             "Common Crawl のアーカイブから取得します。"
         )
         yield from self._crawl_common_crawl(url, seen_ids)
 
     # ---------------------------------------------------------- #
+    #  ブラウザ (画面あり Chromium + 仮想ディスプレイ)             #
+    # ---------------------------------------------------------- #
+    def _setup(self):
+        self._xvfb = None
+        self._prev_display = os.environ.get("DISPLAY")
+        self._detail_fail_streak = 0
+        self._browser_restarts = 0
+        self._detail_disabled = False
+        if sys.platform.startswith("linux") and not self._prev_display:
+            self._start_xvfb()
+        self.playwright = sync_playwright().start()
+        self._launch_browser()
+
+    def _start_xvfb(self) -> None:
+        """空いているディスプレイ番号で Xvfb を起動し、DISPLAY を設定する。"""
+        if not shutil.which("Xvfb"):
+            self.logger.warning("Xvfb がないため画面ありブラウザを起動できません (ヘッドレスで試します)")
+            return
+        for num in self.XVFB_DISPLAYS:
+            if Path(f"/tmp/.X{num}-lock").exists():
+                continue
+            proc = subprocess.Popen(
+                ["Xvfb", f":{num}", "-screen", "0", "1366x900x24", "-nolisten", "tcp"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            for _ in range(50):
+                if proc.poll() is not None or Path(f"/tmp/.X11-unix/X{num}").exists():
+                    break
+                time.sleep(0.1)
+            if proc.poll() is None:
+                self._xvfb = proc
+                os.environ["DISPLAY"] = f":{num}"
+                self.logger.info("仮想ディスプレイ Xvfb を起動しました (DISPLAY=:%d)", num)
+                return
+        self.logger.warning("Xvfb を起動できませんでした (ヘッドレスで試します)")
+
+    def _launch_browser(self) -> None:
+        headless = sys.platform.startswith("linux") and not os.environ.get("DISPLAY")
+        self.browser = self.playwright.chromium.launch(
+            headless=headless,
+            args=["--disable-blink-features=AutomationControlled"],
+        )
+        self.context = self.browser.new_context(
+            locale="ja-JP", viewport={"width": 1366, "height": 900}
+        )
+        self.page = self.context.new_page()
+
+    def _close_browser(self) -> None:
+        for res in (self.page, self.context, self.browser):
+            try:
+                if res:
+                    res.close()
+            except Exception as exc:  # 落ちたブラウザの後始末は失敗しても続ける
+                self.logger.debug("ブラウザの終了に失敗: %s", exc)
+        self.page = self.context = self.browser = None
+
+    def _restart_browser(self) -> None:
+        self._close_browser()
+        self._launch_browser()
+
+    def _teardown_resources(self):
+        try:
+            # 落ちたブラウザでも例外を出さずに閉じてから、基底で Playwright 本体を止める
+            self._close_browser()
+            super()._teardown_resources()
+        finally:
+            if getattr(self, "_xvfb", None) is not None:
+                self._xvfb.terminate()
+                try:
+                    self._xvfb.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    self._xvfb.kill()
+                self._xvfb = None
+                if self._prev_display is None:
+                    os.environ.pop("DISPLAY", None)
+                else:
+                    os.environ["DISPLAY"] = self._prev_display
+
+    def _get_compact(self, url: str, kind: str) -> BeautifulSoup | None:
+        """ページを取得し、パースに使う部分だけに縮めた HTML を返す (取得失敗は None)。"""
+        script = _JS_COMPACT_LIST if kind == "list" else _JS_COMPACT_DETAIL
+        self._not_found = False
+
+        attempts = self.FETCH_ATTEMPTS[kind]
+
+        def _fetch() -> str | None:
+            last_error: Exception | None = None
+            for attempt in range(attempts):
+                if attempt:
+                    time.sleep(self.RETRY_WAIT * attempt)
+                try:
+                    self.logger.info("取得中 (Playwright): %s", url)
+                    res = self.page.goto(url, wait_until="domcontentloaded", timeout=self.NAV_TIMEOUT_MS)
+                    status = res.status if res is not None else 0
+                    if status in self.NOT_FOUND_STATUSES:
+                        self.logger.info("ページがありません (%d): %s", status, url)
+                        self._not_found = True
+                        return None
+                    if status != 200:
+                        raise RuntimeError(f"status={status}")
+                    if kind == "list":
+                        html = self.page.evaluate(script)
+                    else:
+                        html = self.page.evaluate(script, list(SECTION_LABELS))
+                    # 必要な要素が 1 つも無い 200 (ブロック画面など) は取得失敗として扱う。
+                    # 一覧は総件数の印があれば正常なページ (求人 0 件の末尾ページなど) とみなす
+                    if is_blank_html(html) and not (kind == "list" and 'data-total=""' not in html):
+                        raise RuntimeError("ページに求人の内容がありません")
+                    return html
+                except Exception as exc:
+                    last_error = exc
+                    self.logger.warning(
+                        "取得失敗 (%d/%d) %s: %s", attempt + 1, attempts, url,
+                        str(exc).splitlines()[0][:200],
+                    )
+            raise RuntimeError(f"取得できませんでした: {url}") from last_error
+
+        try:
+            html = self._fetch_html_cached(
+                url, variant=f"{self.CACHE_VARIANT}:{kind}", fetcher=_fetch
+            )
+        except Exception as exc:
+            self.error_count += 1
+            self.logger.warning("%s", exc)
+            return None
+        return BeautifulSoup(html, "html.parser") if html is not None else None
+
+    # ---------------------------------------------------------- #
     #  [A] 本番サイト                                             #
     # ---------------------------------------------------------- #
-    def _live_session(self) -> requests.Session:
-        sess = getattr(self, "_live_sess", None)
-        if sess is None:
-            sess = requests.Session()
-            sess.headers.update(LIVE_HEADERS)
-            self._live_sess = sess
-        return sess
-
-    def _probe_live(self, url: str) -> tuple[BeautifulSoup | None, str]:
-        """引数 url の一覧 1 ページ目を取得し、求人カードがあれば (soup, 最終URL) を返す。
-
-        NordVPN などの経路では一時的な無応答・接続リセットが起こるため数回試す。
-        """
-        for attempt in range(self.LIVE_PROBE_ATTEMPTS):
-            res = self._fetch_live(url, probe=True)
-            if res is not None:
-                soup = BeautifulSoup(res.text, "html.parser")
-                if soup.select('a[href*="JobSearchDetail/j_jid"]'):
-                    return soup, res.url or url
-                self.logger.warning(
-                    "本番サイトの一覧に求人リンクがありません (status=%s, %d bytes): %s",
-                    res.status_code, len(res.text), res.url,
-                )
-            if getattr(self, "_live_blocked", False):
-                break
-            time.sleep(3.0 + attempt * 3)
-        return None, url
-
-    def _fetch_live(self, url: str, probe: bool = False) -> requests.Response | None:
-        """本番サイトを取得する。403/429 が続いたら以降は通信しない。"""
-        if getattr(self, "_live_blocked", False):
-            return None
-        try:
-            res = self._live_session().get(url, timeout=self.LIVE_PROBE_TIMEOUT)
-        except requests.Timeout as exc:
-            # Akamai の IP 遮断は無応答 (タイムアウト) になる。疎通確認では再試行しない
-            self.logger.warning("本番サイト タイムアウト %s: %s", url, exc)
-            if probe:
-                self._live_blocked = True
-            return None
-        except requests.RequestException as exc:
-            self.logger.warning("本番サイト取得エラー %s: %s", url, exc)
-            return None
-        if res.status_code == 200:
-            if not res.encoding or res.encoding.lower() == "iso-8859-1":
-                res.encoding = "utf-8"
-            self._live_denied = 0
-            return res
-        self.logger.warning("本番サイト応答 %s: %s", res.status_code, url)
-        if res.status_code in (403, 429):
-            self._live_denied = getattr(self, "_live_denied", 0) + 1
-            if probe or self._live_denied >= 3:
-                self._live_blocked = True
-            else:
-                time.sleep(10.0)
-        return None
-
-    def _get_live(self, url: str) -> BeautifulSoup | None:
-        res = self._fetch_live(url)
-        return BeautifulSoup(res.text, "html.parser") if res is not None else None
-
     @staticmethod
     def _page_url(url: str, page: int) -> str:
-        """一覧の N ページ目の URL。
-
-        doda の一覧はパス形式 (.../JobSearchList/<条件>/-page__N/) でページ送りする。
-        ?page=N は無視されて 1 ページ目が返るため使わない (旧版は 1 ページ目固定になっていた)。
-        """
+        """一覧の N ページ目の URL (?page=N。他のクエリはそのまま残す)。"""
         parts = urllib.parse.urlsplit(url)
-        path = re.sub(r"-page__\d+/?", "", parts.path)
-        if page <= 1:
-            return urllib.parse.urlunsplit(parts._replace(path=path))
-        if path.endswith(".action"):
-            # 条件なしの JobSearchList.action はパス形式の一覧と同じ
-            path = path[: -len(".action")] + "/"
-        if not path.endswith("/"):
-            path += "/"
-        return urllib.parse.urlunsplit(parts._replace(path=f"{path}-page__{page}/"))
-
-    @staticmethod
-    def _next_page_url(soup: BeautifulSoup, current_url: str, page: int) -> str | None:
-        """ページャのリンクから page+1 ページ目の URL を探す (無ければ None)。"""
-        pat = re.compile(rf"(?:-page__|[?&]page=){page + 1}(?:/|&|$)")
-        for a in soup.select("a[href]"):
-            href = a.get("href", "")
-            if "JobSearchList" in href and pat.search(href):
-                return urllib.parse.urljoin(current_url, href)
-        return None
+        query = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True) if k != "page"]
+        if page > 1:
+            query.append(("page", str(page)))
+        return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
 
     def _detect_total_pages(self, soup: BeautifulSoup) -> int | None:
-        # __NEXT_DATA__ の totalCount (検索条件に一致する求人総数) を優先
-        nd = soup.select_one("script#__NEXT_DATA__")
-        if nd and nd.string:
-            m = re.search(r'"initialJobCountData":\{"totalCount":(\d+)', nd.string) or re.search(
-                r'"totalCount":(\d+)', nd.string
-            )
-            if m and int(m.group(1)) > 0:
-                total = int(m.group(1))
-                self.total_items = total
-                return -(-total // self.PER_PAGE)
-        max_p = 0
-        for a in soup.select('a[href*="JobSearchList"]'):
-            m = re.search(r"(?:-page__|page=)(\d+)", a.get("href", ""))
-            if m:
-                max_p = max(max_p, int(m.group(1)))
-        return max_p or None
+        el = soup.select_one("#nh-total")
+        total = el.get("data-total", "") if el else ""
+        if total.isdigit() and int(total) > 0:
+            self.total_items = int(total)
+            return -(-int(total) // self.PER_PAGE)
+        return None
 
     def _crawl_live(
         self, url: str, first: BeautifulSoup, seen_ids: set[str]
     ) -> Generator[dict, None, None]:
         total_pages = self._detect_total_pages(first)
         if total_pages:
-            if not self.total_items:
-                self.total_items = total_pages * self.PER_PAGE
             self.logger.info(
-                "doda 総ページ数: %d / 求人件数: 約 %d 件", total_pages, self.total_items
+                "doda 総ページ数: %d / 求人件数: %d 件", total_pages, self.total_items
             )
+        else:
+            self.logger.warning("総件数を読み取れません。求人が出なくなるまで巡回します")
         max_page = total_pages or 10000
 
+        # 1. 一覧を先に集め切る (数日かかる詳細取得の間に並びがずれるのを避ける)
+        cards: list[tuple[dict[str, str], str]] = []
         page = 1
-        page_url = url
         soup: BeautifulSoup | None = first
         consecutive_empty = 0
-
         while page <= max_page and consecutive_empty < 5:
+            page_url = self._page_url(url, page)
             if page > 1:
-                time.sleep(self.DELAY)
-                soup = self._get_live(page_url)
-            if getattr(self, "_live_blocked", False):
-                self.logger.warning("本番サイトに遮断されたため一覧巡回を終了します (page=%d)", page)
-                break
-
-            articles = soup.select("article") if soup is not None else []
-            new_ids = 0
-            for art in articles:
-                before = len(seen_ids)
-                yield from self._process_article(art, seen_ids, page_url)
-                new_ids += len(seen_ids) - before
-            # 新しい求人が無い = 取得失敗 / 範囲外 / ページ送りが効いていない
-            consecutive_empty = 0 if new_ids else consecutive_empty + 1
-
-            next_url = (
-                self._next_page_url(soup, page_url, page) if soup is not None else None
-            ) or self._page_url(url, page + 1)
+                soup = self._get_compact(page_url, "list")
+                if soup is None and not self._not_found:
+                    # 一時的な不調で一覧を打ち切らないよう、ブラウザを起動し直して 1 回だけ取り直す
+                    self.logger.warning(
+                        "一覧 %d ページ目を取得できません。%d 秒待ってブラウザを起動し直します",
+                        page, self.BROWSER_RESTART_WAIT,
+                    )
+                    time.sleep(self.BROWSER_RESTART_WAIT)
+                    try:
+                        self._restart_browser()
+                        soup = self._get_compact(page_url, "list")
+                    except Exception as exc:
+                        # 起動し直せなければ、ここまでに集めた一覧で詳細の取得に進む
+                        self.logger.error("ブラウザを起動し直せませんでした。一覧の巡回を終えます: %s", exc)
+                        break
+            new_cards = 0
+            for art in soup.select("article") if soup is not None else []:
+                info = self._list_info(art, seen_ids)
+                if info is not None:
+                    cards.append((info, page_url))
+                    new_cards += 1
+            # 新しい求人が無い = 取得失敗 / 範囲外
+            consecutive_empty = 0 if new_cards else consecutive_empty + 1
+            if page % 100 == 0:
+                self.logger.info("一覧 %d / %d ページ: 求人 %d 件", page, max_page, len(cards))
             page += 1
-            page_url = next_url
+        self.logger.info("一覧の巡回を終了しました: %d ページ / 求人 %d 件", page - 1, len(cards))
+        if not total_pages:
+            self.total_items = len(cards)
 
-    def _process_article(
-        self, article, seen_ids: set[str], base_url: str
-    ) -> Generator[dict, None, None]:
+        # 2. 各求人の詳細を取得する
+        for info, page_url in cards:
+            item = self._process_card(info, page_url)
+            if item:
+                yield item
+
+    def _list_info(self, article, seen_ids: set[str]) -> dict[str, str] | None:
+        """一覧の求人カードから求人ID と一覧の表示内容を取り出す (取得済みの求人は None)。"""
         link = article.select_one('a[href*="JobSearchDetail/j_jid"]')
         if not link:
-            return
-        href = link.get("href", "")
-        m = re.search(r"j_jid__(\d+)", href)
+            return None
+        m = JID_PATTERN.search(link.get("href", ""))
         if not m:
-            return
+            return None
         job_id = m.group(1)
         if job_id in seen_ids:
-            return
+            return None
         seen_ids.add(job_id)
-
-        detail_url = self._detail_url(base_url, job_id)
 
         # 一覧ページのメタデータ（詳細が取れなかったときのフォールバック）
         list_info: dict[str, str] = {"求人ID": job_id}
@@ -344,28 +581,49 @@ class DodaScraper(StaticCrawler):
                 list_info["_仕事_list"] = c
             elif t == "対象":
                 list_info["_対象_list"] = c
+        return list_info
 
+    def _process_card(self, list_info: dict[str, str], page_url: str) -> dict | None:
+        detail_url = self._detail_url(page_url, list_info["求人ID"])
         soup = None
-        if getattr(self, "_detail_fail_streak", 0) < self.LIVE_DETAIL_FAIL_LIMIT:
-            time.sleep(self.DELAY)
-            soup = self._get_live(detail_url)
-            self._detail_fail_streak = 0 if soup is not None else (
-                getattr(self, "_detail_fail_streak", 0) + 1
-            )
-            if self._detail_fail_streak == self.LIVE_DETAIL_FAIL_LIMIT:
-                self.logger.warning(
-                    "詳細ページの取得失敗が %d 回続いたため、以降は一覧の情報だけで出力します",
-                    self.LIVE_DETAIL_FAIL_LIMIT,
-                )
+        if not self._detail_disabled:
+            soup = self._get_compact(detail_url, "detail")
+            if soup is not None or self._last_fetch_from_cache or self._not_found:
+                self._detail_fail_streak = 0
+            else:
+                self._detail_fail_streak += 1
+                if self._detail_fail_streak >= self.DETAIL_FAIL_LIMIT:
+                    self._recover_browser()
         if soup is None:
             # 詳細が取れなくても一覧カードの情報 (企業名/勤務地/給与/事業 等) で出力する
             soup = BeautifulSoup("", "html.parser")
             source = "live:list"
         else:
             source = "live"
-        item = self._parse_detail(soup, detail_url, list_info, source)
-        if item:
-            yield item
+        return self._parse_detail(soup, detail_url, list_info, source)
+
+    def _recover_browser(self) -> None:
+        """詳細の取得失敗が続いたとき: ブラウザを起動し直して待つ。回数を超えたら詳細を諦める。"""
+        self._detail_fail_streak = 0
+        self._browser_restarts += 1
+        if self._browser_restarts > self.BROWSER_RESTART_LIMIT:
+            self._detail_disabled = True
+            self.logger.error(
+                "詳細ページの取得失敗が続くため、以降は一覧の情報だけで出力します "
+                "(ブラウザの起動し直し %d 回)", self.BROWSER_RESTART_LIMIT,
+            )
+            return
+        self.logger.warning(
+            "詳細ページの取得失敗が %d 回続いたため、%d 秒待ってブラウザを起動し直します (%d/%d)",
+            self.DETAIL_FAIL_LIMIT, self.BROWSER_RESTART_WAIT,
+            self._browser_restarts, self.BROWSER_RESTART_LIMIT,
+        )
+        time.sleep(self.BROWSER_RESTART_WAIT)
+        try:
+            self._restart_browser()
+        except Exception as exc:
+            self.logger.error("ブラウザを起動し直せませんでした: %s", exc)
+            self._detail_disabled = True
 
     @staticmethod
     def _detail_url(base_url: str, job_id: str) -> str:
@@ -579,12 +837,9 @@ class DodaScraper(StaticCrawler):
                 if key:
                     company_info[key] = val
 
-        # 事業内容 (LOB)
-        data[Schema.LOB] = (
-            company_info.get("事業概要", "")
-            or company_info.get("事業内容", "")
-            or list_info.get("_事業_list", "")
-        )
+        # 事業内容 (LOB): 規約の条件で事業概要は取得禁止のため常に空にする
+        # (一覧カードの「事業」欄も同じ内容なので使わない)
+        data[Schema.LOB] = ""
 
         # 所在地 → 郵便番号 / 都道府県 / 住所
         address = company_info.get("所在地", "")
@@ -620,14 +875,15 @@ class DodaScraper(StaticCrawler):
         data[Schema.POS_NM] = pos_nm
         data[Schema.REP_NM] = rep_nm
 
-        data[Schema.EMP_NUM] = company_info.get("従業員数", "")
-        data[Schema.CAP] = company_info.get("資本金", "")
+        # 従業員数・資本金・売上高・平均年齢は規約の条件で範囲にして出す
+        data[Schema.EMP_NUM] = _to_range(_parse_employees(company_info.get("従業員数", "")), EMP_RANGES)
+        data[Schema.CAP] = _to_range(_parse_yen(company_info.get("資本金", "")), CAP_RANGES)
         data[Schema.OPEN_DATE] = company_info.get("設立", "")
         data[Schema.HP] = company_info.get("企業URL", "")
 
-        # EXTRA: 売上高 / 平均年齢 (任意、無ければ空)
-        data["売上高"] = company_info.get("売上高", "")
-        data["平均年齢"] = company_info.get("平均年齢", "")
+        # EXTRA: 売上高 / 平均年齢 (範囲。無い・読み取れなければ空)
+        data["売上高"] = _to_range(_parse_yen(company_info.get("売上高", "")), SALES_RANGES)
+        data["平均年齢"] = _to_range(_parse_age(company_info.get("平均年齢", "")), AGE_RANGES)
 
         # サイト定義業種（doda は求人カテゴリが検索 URL 側に持たれるため空）
         data[Schema.CAT_SITE] = ""
