@@ -170,6 +170,80 @@ _JS_COMPACT_DETAIL = "(labels) => {" + _JS_HELPERS + r"""
 }"""
 
 
+# ---- 規約の取得条件 (sites.yml の terms_manual_approval, 2026-11-24 目視承認) ----
+# - 事業概要は取得禁止 → 事業内容の列は常に空にする
+# - 従業員数・資本金・売上高・平均年齢は値をそのまま出さず、規模の範囲で出す
+#   (範囲の区切りは 2026-12-17 にメインオーナーが決定)
+# 読み取れない値は範囲にできないので空にする (元の値は出力しない)
+_YEN_UNITS = {"兆": 10**12, "億": 10**8, "憶": 10**8, "千万": 10**7, "百万": 10**6, "万": 10**4, "千": 10**3}
+# 単位 (億・万など) 付きは「円」が無くても金額とみなす (「3億3000万」「117億」)。
+# ただし外貨 (「4,698億米ドル」「100万USドル」) は円に直せないので読まない
+_YEN_PATTERN = re.compile(
+    r"(?:\d[\d,，]*(?:\.\d+)?\s*(?:兆|億|憶|千万|百万|万|千)\s*)+(?:\d[\d,，]*\s*)?(?:円)?"
+    r"(?!\s*(?:米|US|ＵＳ|ドル|ﾄﾞﾙ|ユーロ|ポンド|元|ウォン|[A-Za-z]))"
+    r"|\d[\d,，]*(?:\.\d+)?\s*円"
+)
+_YEN_PART = re.compile(r"(\d[\d,，]*(?:\.\d+)?)\s*(兆|億|憶|千万|百万|万|千)?")
+_EMP_PATTERN = re.compile(r"(\d[\d,，]*)\s*(?:名|人)|^\s*(\d[\d,，]*)\s*$")
+_AGE_PATTERN = re.compile(r"(\d{2}(?:\.\d+)?)\s*歳")
+
+# (下限, ラベル) を小さい順に並べる。値が下限以上の最後の区分になる
+EMP_RANGES = [
+    (1, "1～4人"), (5, "5～9人"), (10, "10～19人"), (20, "20～29人"), (30, "30～49人"),
+    (50, "50～99人"), (100, "100～299人"), (300, "300～999人"), (1000, "1000～4999人"),
+    (5000, "5000人以上"),
+]
+CAP_RANGES = [
+    (0, "1000万円未満"), (10**7, "1000万～3000万円未満"), (3 * 10**7, "3000万～5000万円未満"),
+    (5 * 10**7, "5000万～1億円未満"), (10**8, "1億～3億円未満"), (3 * 10**8, "3億～10億円未満"),
+    (10**9, "10億～100億円未満"), (10**10, "100億円以上"),
+]
+SALES_RANGES = [
+    (0, "1億円未満"), (10**8, "1億～10億円未満"), (10**9, "10億～50億円未満"),
+    (5 * 10**9, "50億～100億円未満"), (10**10, "100億～500億円未満"),
+    (5 * 10**10, "500億～1000億円未満"), (10**11, "1000億～1兆円未満"), (10**12, "1兆円以上"),
+]
+AGE_RANGES = [
+    (0, "25歳未満"), (25, "25～29歳"), (30, "30～34歳"), (35, "35～39歳"),
+    (40, "40～44歳"), (45, "45～49歳"), (50, "50歳以上"),
+]
+
+
+def _to_range(value: float | None, ranges: list[tuple[float, str]]) -> str:
+    if value is None or value < ranges[0][0]:
+        return ""
+    label = ""
+    for lower, name in ranges:
+        if value >= lower:
+            label = name
+    return label
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", "").replace("，", ""))
+
+
+def _parse_yen(text: str) -> int | None:
+    """「100億9918万4000円」「84,100百万円」等の最初の金額を円に直す (複数年度なら先頭)。"""
+    m = _YEN_PATTERN.search(text or "")
+    if not m:
+        return None
+    total = 0.0
+    for num, unit in _YEN_PART.findall(m.group(0)):
+        total += _num(num) * _YEN_UNITS.get(unit, 1)
+    return int(total)
+
+
+def _parse_employees(text: str) -> int | None:
+    m = _EMP_PATTERN.search(text or "")
+    return int(_num(m.group(1) or m.group(2))) if m else None
+
+
+def _parse_age(text: str) -> float | None:
+    m = _AGE_PATTERN.search(text or "")
+    return _num(m.group(1)) if m else None
+
+
 def _clean(s) -> str:
     if s is None:
         return ""
@@ -751,12 +825,9 @@ class DodaScraper(DynamicCrawler):
                 if key:
                     company_info[key] = val
 
-        # 事業内容 (LOB)
-        data[Schema.LOB] = (
-            company_info.get("事業概要", "")
-            or company_info.get("事業内容", "")
-            or list_info.get("_事業_list", "")
-        )
+        # 事業内容 (LOB): 規約の条件で事業概要は取得禁止のため常に空にする
+        # (一覧カードの「事業」欄も同じ内容なので使わない)
+        data[Schema.LOB] = ""
 
         # 所在地 → 郵便番号 / 都道府県 / 住所
         address = company_info.get("所在地", "")
@@ -792,14 +863,15 @@ class DodaScraper(DynamicCrawler):
         data[Schema.POS_NM] = pos_nm
         data[Schema.REP_NM] = rep_nm
 
-        data[Schema.EMP_NUM] = company_info.get("従業員数", "")
-        data[Schema.CAP] = company_info.get("資本金", "")
+        # 従業員数・資本金・売上高・平均年齢は規約の条件で範囲にして出す
+        data[Schema.EMP_NUM] = _to_range(_parse_employees(company_info.get("従業員数", "")), EMP_RANGES)
+        data[Schema.CAP] = _to_range(_parse_yen(company_info.get("資本金", "")), CAP_RANGES)
         data[Schema.OPEN_DATE] = company_info.get("設立", "")
         data[Schema.HP] = company_info.get("企業URL", "")
 
-        # EXTRA: 売上高 / 平均年齢 (任意、無ければ空)
-        data["売上高"] = company_info.get("売上高", "")
-        data["平均年齢"] = company_info.get("平均年齢", "")
+        # EXTRA: 売上高 / 平均年齢 (範囲。無い・読み取れなければ空)
+        data["売上高"] = _to_range(_parse_yen(company_info.get("売上高", "")), SALES_RANGES)
+        data["平均年齢"] = _to_range(_parse_age(company_info.get("平均年齢", "")), AGE_RANGES)
 
         # サイト定義業種（doda は求人カテゴリが検索 URL 側に持たれるため空）
         data[Schema.CAT_SITE] = ""
