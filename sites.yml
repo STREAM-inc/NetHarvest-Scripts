@@ -432,6 +432,15 @@ sites:
     terms_url: "https://job.inshokuten.com/term"
 
 #41
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:3218320eb7265ccbece395efa17320a7ec29cca636d0c80dcb30a036d789c31d"
+      reviewer: "stuser"
+      confirmer: "李"
+      reviewed_at: "2026-12-17T01:20:16+00:00"
+      reason: "この条項はこのサイトに登録したり付随するメール配信等各種サービスの利用者向けの文章である。そのためSTREAMは利用者には当たらないと考えることができ、この条項に制限されないとする"
   - site_id: paypaygourmet
     name: "PayPayグルメ"
     module: "food.paypaygourmet"
