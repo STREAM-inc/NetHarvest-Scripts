@@ -7762,3 +7762,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.ihinseiri-agent.com/aboutus/"
+
+  - site_id: pet_recruit
+    name: "ペットリクルート"
+    module: "jobs.pet_recruit"
+    url: "https://pet-recruit.com/s/"
+    schedule: null
+    enabled: true
+    terms_url: "https://pet-recruit.com/kiyaku.html"
