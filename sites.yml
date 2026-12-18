@@ -7712,6 +7712,14 @@ sites:
     schedule: null
     enabled: false
     terms_url: ""
+    terms_review:
+      decision: "no_terms"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "宮武"
+      reviewed_at: "2026-12-18T02:05:50+00:00"
+      reason: "サイトに利用規約のページはなく、個人情報保護方針のみ。自動取得や転載を禁止する記載はない。取得するのは顧客企業サイトのURLで個人情報は含まない。"
 
   - site_id: gominavi_3
     name: "ゴミナビ"
