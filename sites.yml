@@ -6543,6 +6543,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://cdn.p.recruit.co.jp/terms/hpj-t-1001/index.html"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:ec2e5000bf7f7928b7a1c88b7e825fb3fa15a5788e53a39de35fbc09dd6fdecd"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-18T02:12:28+00:00"
+      reason: "サービス上の営利活動（サイト上での営利）に関わるもので、本サービス上の情報を営利で用いる話は書かれていない。その他禁止行為とみられる項目はない"
 
   - site_id: tokyo_takken
     name: "東京都宅建協会会員検索"
