@@ -5281,8 +5281,16 @@ sites:
     module: "corporate.prfree"
     url: "https://pr-free.jp/"
     schedule: null
-    enabled: true
+    enabled: false
     terms_url: "https://pr-free.jp/terms/"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "相澤"
+      reviewed_at: "2026-12-18T09:14:21+00:00"
+      reason: "規約の「サイト、サービスにおいて使用されているデータの複製・二次利用」の禁止は、掲載情報も含むと読め、「営利目的での利用」の禁止や包括条項（運営者が不適切と判断した行為）とあわせると、運営者の事前許可なしに会社情報を取得して営業などに使う行為は規約違反にあたると判断した"
 
   - site_id: job_6
     name: "リクナビ新卒"
