@@ -4008,10 +4008,18 @@ sites:
     module: "jobs.bizcomm"
     url: "https://bizcomm.net/"
     schedule: "0 20 1-7 * SAT"
-    enabled: true
+    enabled: false
     terms_url: "https://bizcomm.net/terms-of-service"
 
 #398
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "宮武"
+      reviewed_at: "2026-12-18T02:12:05+00:00"
+      reason: "営利を目的として、求人情報を収集する行為」の禁止、第10条3項に当社の書面承諾なき複製・転載・再利用の禁止があるため、規約NGとして取得しない。"
   - site_id: shigoto100
     name: "日本仕事百貨"
     module: "jobs.shigoto100"
