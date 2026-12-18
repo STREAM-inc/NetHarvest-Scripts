@@ -5449,8 +5449,16 @@ sites:
     module: "nightlife.snsn"
     url: "https://snsn.jp/"
     schedule: null
-    enabled: true
+    enabled: false
     terms_url: "https://snsn.jp/terms"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "佐渡"
+      reviewed_at: "2026-12-18T01:23:26+00:00"
+      reason: "スクレイピング禁止"
 
   - site_id: powerwork
     name: "パワーワーク"
