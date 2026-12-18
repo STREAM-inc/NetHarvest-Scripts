@@ -284,6 +284,9 @@ class DodaScraper(DynamicCrawler):
     BROWSER_RESTART_WAIT = 300.0
     # ブラウザの起動し直しがこの回数を超えたら、以降は一覧の情報だけで出力する
     BROWSER_RESTART_LIMIT = 5
+    # 同じ Cookie で約 200 件を超えると、doda が 1 件ごとに約 6 秒待たせる (2026-12-18 実測)。
+    # その手前で Cookie を作り直す (ブラウザの記録を新しくする) 件数
+    SESSION_REFRESH_EVERY = 150
     # fetch キャッシュのキーに含める版。縮約の形を変えたら上げる (古いキャッシュを使わない)
     CACHE_VARIANT = "doda-compact-v1"
     XVFB_DISPLAYS = range(90, 120)
@@ -378,10 +381,27 @@ class DodaScraper(DynamicCrawler):
             headless=headless,
             args=["--disable-blink-features=AutomationControlled"],
         )
+        self._open_session()
+
+    def _open_session(self) -> None:
+        """新しい Cookie の閲覧状態 (コンテキスト) とページを開く。"""
         self.context = self.browser.new_context(
             locale="ja-JP", viewport={"width": 1366, "height": 900}
         )
         self.page = self.context.new_page()
+        self._session_fetches = 0
+
+    def _refresh_session(self) -> None:
+        """Cookie を作り直す。失敗したらブラウザごと起動し直す。"""
+        self.logger.info("Cookie を作り直します (%d 件取得したため)", self._session_fetches)
+        try:
+            for res in (self.page, self.context):
+                if res:
+                    res.close()
+            self._open_session()
+        except Exception as exc:
+            self.logger.warning("Cookie を作り直せないため、ブラウザを起動し直します: %s", exc)
+            self._restart_browser()
 
     def _close_browser(self) -> None:
         for res in (self.page, self.context, self.browser):
@@ -427,6 +447,9 @@ class DodaScraper(DynamicCrawler):
                 if attempt:
                     time.sleep(self.RETRY_WAIT * attempt)
                 try:
+                    if self._session_fetches >= self.SESSION_REFRESH_EVERY:
+                        self._refresh_session()
+                    self._session_fetches += 1
                     self.logger.info("取得中 (Playwright): %s", url)
                     res = self.page.goto(url, wait_until="domcontentloaded", timeout=self.NAV_TIMEOUT_MS)
                     status = res.status if res is not None else 0
