@@ -6580,8 +6580,19 @@ sites:
     module: "construction.tsukulink_13"
     url: "https://tsukulink.net/saga/city_"
     schedule: null
-    enabled: true
+    enabled: false
     terms_url: "https://tsukulink.net/term"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "山村"
+      reviewed_at: "2026-12-21T04:15:28+00:00"
+      reason: "ツクリンクのデータ取得は、同社の利用規約に違反するおそれが高く、見送るべきと考えます。
+
+規約が及ぶ可能性：規約の対象は会員登録者ですが、第1条に「利用により規約に同意したものとみなす」とあり、会社側が非会員にも及ぶと主張する余地があります。
+使い道がほぼ禁止：第6条1項3号は、他のユーザーの掲載情報を「サイト上の取引交渉以外の目的」で使うことを禁じており、ほとんどの利用方法が該当します。"
 
   - site_id: work_2
     name: "ホットペッパービューティーワーク"
