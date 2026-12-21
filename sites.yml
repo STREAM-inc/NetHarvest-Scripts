@@ -7863,6 +7863,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://pet-recruit.com/kiyaku.html"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:96e895fe9a76385eeee917e32c08ec195b1da75b9cd9df84ca986673d265b49c"
+      reviewer: "stuser"
+      confirmer: "相澤"
+      reviewed_at: "2026-12-21T07:55:08+00:00"
+      reason: "スクレイピングを禁止する条項は確認できず、営利目的の制限に関しても、取得そのものではなく情報提供の行為であると解釈する。さらに、取得したデータをそのまま提供するのではなく、自社が保有するデータのフラグ付けのみに使い、納品するのは自社が持っているデータである。そのため、スクレイピング可能と判断した。"
 
   - site_id: mono_6
     name: "イプロス 建材・工具・医療福祉カテゴリ掲載企業"
