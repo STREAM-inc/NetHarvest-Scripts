@@ -7795,3 +7795,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://pet-recruit.com/kiyaku.html"
+
+  - site_id: mono_6
+    name: "イプロス 建材・工具・医療福祉カテゴリ掲載企業"
+    module: "corporate.mono_6"
+    url: "https://mono.ipros.com/search/company/?business_class=31"
+    schedule: null
+    enabled: true
+    terms_url: "https://my.ipros.com/legal/"
