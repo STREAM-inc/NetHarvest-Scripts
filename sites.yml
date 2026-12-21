@@ -6884,7 +6884,7 @@ sites:
     url: "https://fdoc.jp/clinic/list/index/rgid/446/"
     schedule: null
     enabled: false
-    terms_url: ""
+    terms_url: "http://fdoc.jp/original112.html"
 
   - site_id: enecho_2
     name: "登録ガス小売事業者一覧"
