@@ -7812,3 +7812,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://my.ipros.com/legal/"
+
+  - site_id: com_6
+    name: "開店閉店.com 最新(運営会社・代表者付き)"
+    module: "portal.com_6"
+    url: "https://kaiten-heiten.com/area-open/"
+    schedule: null
+    enabled: true
+    terms_url: "https://kaiten-heiten.com/index.php/privacy-policy/"
