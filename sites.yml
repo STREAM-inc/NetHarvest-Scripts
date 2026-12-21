@@ -7862,3 +7862,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://kaiten-heiten.com/index.php/privacy-policy/"
+
+  - site_id: fdoc
+    name: "fdoc医療（内科・眼科）"
+    module: "medical.fdoc"
+    url: "https://fdoc.jp/clinic/list/index/?medical_subjects41=1"
+    schedule: null
+    enabled: true
+    terms_url: "https://fdoc.jp/sitepolicy/"
