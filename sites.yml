@@ -6885,6 +6885,12 @@ sites:
     schedule: null
     enabled: false
     terms_url: "http://fdoc.jp/original112.html"
+    terms_manual_approval:
+      reviewed_url: "http://fdoc.jp/original112.html"
+      reviewer: "stuser"
+      confirmer: "ガイ"
+      reviewed_at: "2026-12-21T03:56:19+00:00"
+      reason: "ブラウザで規約ページを開いて全文を確認した。スクレイピング・商用利用を禁止する条文は無い"
 
   - site_id: enecho_2
     name: "登録ガス小売事業者一覧"
