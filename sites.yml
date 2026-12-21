@@ -4117,6 +4117,15 @@ sites:
     terms_url: "https://job.career-tasu.jp/membership-agreement/"
 
 #408
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(本文が短い)"
+      terms_hash: "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-21T01:39:05+00:00"
+      reason: "会員の禁止行為として営利を目的とした情報提供活動を行う行為と定めらているが、こちらは会員とならずにスクレイピングをしているため問題ないと判断しました"
   - site_id: bunnabi
     name: "ブンナビ(2027)"
     module: "corporate.bunnabi"
