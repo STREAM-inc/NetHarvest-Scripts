@@ -792,7 +792,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:179fbe263a4bcc0b4406f8baf25a37e15759d10fc9bc057d449ef7a340fa01c9"
+      terms_hash: "sha256:fa69d734507367dc2791b7f04fcc173d33ba4aa3bea452f6aa6b1f3d792e7f2a"
       reviewer: "stuser"
       confirmer: "李"
       reviewed_at: "2026-11-27T06:37:04+00:00"
@@ -999,7 +999,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:06ca8c3f8a579101ddfbf3d5ee7378bbcba7ab4a98ea3238f452c77ad903a232"
+      terms_hash: "sha256:04d6a7f789f329b5157494335557c7c923c61d7a3382e4aafcbe357a5d4cae0a"
       reviewer: "stuser"
       confirmer: "佐渡"
       reviewed_at: "2026-11-27T06:37:32+00:00"
@@ -1205,7 +1205,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:051688320ca8922cbd492bd3a8fd31e3b053dbb5eb9e0a842640fd9942381093"
+      terms_hash: "sha256:e39c3a3b3599ef3504b17d71a1e8bb55d9b412084df23b9e18fe734366ba4546"
       reviewer: "stuser"
       confirmer: "松永"
       reviewed_at: "2026-11-25T06:12:13+00:00"
@@ -1223,7 +1223,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:051688320ca8922cbd492bd3a8fd31e3b053dbb5eb9e0a842640fd9942381093"
+      terms_hash: "sha256:e39c3a3b3599ef3504b17d71a1e8bb55d9b412084df23b9e18fe734366ba4546"
       reviewer: "stuser"
       confirmer: "神田"
       reviewed_at: "2026-11-25T06:07:31+00:00"
@@ -1426,7 +1426,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:c36b960ec675c791b1f9cd4ce58107584bc3d741bcbf951572223f8bbefdd23e"
+      terms_hash: "sha256:1a86cc3c2a18ba4e168e29446f6dae8aae49ebff714703ec05ada6a671401d60"
       reviewer: "stuser"
       confirmer: "松永"
       reviewed_at: "2026-11-20T06:29:35+00:00"
@@ -1494,7 +1494,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:42fb40eaf0800f9866ba8672bc2d946464344b643c0c259e84efbea138f1fd9c"
+      terms_hash: "sha256:458307b076817e327446e65c6e1a362797fe80422aa10ce78118d257c60b13b8"
       reviewer: "stuser"
       confirmer: "ガイ"
       reviewed_at: "2026-11-19T08:58:47+00:00"
@@ -1972,7 +1972,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "プログラムを使用"
-      terms_hash: "sha256:5a13658c28d13dddffcab76da37f9c1dafa2dd03ee0546b4e2ff720d0a3d1b25"
+      terms_hash: "sha256:cd746f62ebfd63a91a5f0ca6798ec4e89226da95b227cf032c6f68d416689a64"
       reviewer: "stuser"
       confirmer: "佐渡"
       reviewed_at: "2026-11-26T06:47:22+00:00"
@@ -2052,7 +2052,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:2128681bb6a972fc965846312a7d4c3f48484785d9f200acba66800977b6539b"
+      terms_hash: "sha256:c1995717038457bafccd9108f555221fdaa35740594304981a9ca93fbe9ef727"
       reviewer: "stuser"
       confirmer: "松永"
       reviewed_at: "2026-12-09T03:59:55+00:00"
@@ -2232,7 +2232,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:7e392f5ae3c55d21dd9927cabec24e752f71ebbb72e7ad1cdb1855a930895afe"
+      terms_hash: "sha256:ed07bd5a37fe42f6d573d48bffcff068843a12530466279a7e256e2cff6fb875"
       reviewer: "stuser"
       confirmer: "李"
       reviewed_at: "2026-12-03T02:09:05+00:00"
@@ -2331,7 +2331,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:051688320ca8922cbd492bd3a8fd31e3b053dbb5eb9e0a842640fd9942381093"
+      terms_hash: "sha256:e39c3a3b3599ef3504b17d71a1e8bb55d9b412084df23b9e18fe734366ba4546"
       reviewer: "stuser"
       confirmer: "sado"
       reviewed_at: "2026-12-09T01:39:12+00:00"
@@ -2842,7 +2842,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "商用"
-      terms_hash: "sha256:a9be57544269b2a9e173bd74500e8fbc5652919e4659697ece53750e91a98da3"
+      terms_hash: "sha256:480d18ca04ab4fdcd9b7266063d4dfd4365d902b375d2065c35adbb774a32670"
       reviewer: "stuser"
       confirmer: "神田"
       reviewed_at: "2026-11-27T06:55:30+00:00"
@@ -3126,7 +3126,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:ddc86b32d18b2a67d75d9ec84d0d00953c0115e99f7d6122d2420fb1369e2fd0"
+      terms_hash: "sha256:bb00139945a48200dbea501030ffd6ab445b11e775f13bdcf578d83857b65d1e"
       reviewer: "stuser"
       confirmer: "相澤"
       reviewed_at: "2026-11-26T04:21:43+00:00"
@@ -7653,7 +7653,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "(本文が短い)"
-      terms_hash: "sha256:9b971e88258035b2e42764bf833752bbf42260dcfe76810c596a6af880c3f513"
+      terms_hash: "sha256:bf74a0eeee85c0b42b78464da09620f15fb3e20091450edd547f4d9bbecd9c16"
       reviewer: "stuser"
       confirmer: "松永"
       reviewed_at: "2026-12-07T01:26:06+00:00"
@@ -7842,7 +7842,7 @@ sites:
       decision: "approved"
       approved_keywords:
         - "営利"
-      terms_hash: "sha256:8a0fb6b15372b307ab591c93a0e01b7f0a01d77fed70f7620245d0a278baaede"
+      terms_hash: "sha256:445a43462d0f209fb72f581bdd1caf36e4a5716e33c711c6b49afcdd95660cbc"
       reviewer: "stuser"
       confirmer: "神谷"
       reviewed_at: "2026-12-16T03:48:40+00:00"
