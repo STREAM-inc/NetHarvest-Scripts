@@ -7076,6 +7076,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://biz-ken.com/policy/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:7926f519dc1346ef69f2447cb737a55cbb742c1af98ef52d81219e1f21a6aaf1"
+      reviewer: "stuser"
+      confirmer: "李"
+      reviewed_at: "2026-12-21T01:28:17+00:00"
+      reason: "上記はどちらも会員の営利目的の利用、またそのような行為をしたときの会員登録削除に関する条項で、STREAMでの利用はこれに当たらない。"
 
   - site_id: ietatta_iwate
     name: "イエタッタ岩手"
