@@ -3585,10 +3585,18 @@ sites:
     module: "jobs.d_starjob"
     url: "https://d-starjob.com/"
     schedule: "0 16 15-21 * SAT"
-    enabled: true
+    enabled: false
     terms_url: "https://d-starjob.com/etc/kiyaku.html"
 
 #353
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "宮武"
+      reviewed_at: "2026-12-21T01:21:38+00:00"
+      reason: "「スクレイピングその他の方法により情報を不正に収集する行為」が禁止されており、スクレイピングが名指しされています。また第9条8号で、本サービスの情報を私的利用の範囲を超えて複製・転載・販売・頒布することや、営利目的で利用することが禁止されています。"
   - site_id: domo_2
     name: "DOMO静岡"
     module: "jobs.domo_2"
