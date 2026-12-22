@@ -1284,7 +1284,7 @@ sites:
     url: "https://www.baitoru.com/tohoku/jlist/shain/"
     schedule: "40 4 1-7 * SAT"
     enabled: false
-    terms_url: "https://www.baitoru.com/about/kiyaku.html"
+    terms_url: "https://www.baitoru.com/about/kiyaku_base.html"
 
 #125
     terms_review:
