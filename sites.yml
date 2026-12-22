@@ -846,10 +846,18 @@ sites:
     module: "jobs.kyujinbox"
     url: "https://xn--pckua2a7gp15o89zb.com/"
     schedule: "0 4 8-14 * SAT"
-    enabled: true
+    enabled: false
     terms_url: "https://xn--pckua2a7gp15o89zb.com/%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84"
 
 #83
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "庭井"
+      reviewed_at: "2026-12-22T10:16:15+00:00"
+      reason: "営業活動その他の営利を目的としたご利用にあたるためNG"
   - site_id: b_seeds
     name: "Bシーズ"
     module: "agency_franchise.b_seeds"
