@@ -3355,10 +3355,18 @@ sites:
     module: "jobs.xn_pckua2a7gp15o89zb_2"
     url: "https://xn--pckua2a7gp15o89zb.com/"
     schedule: "0 12 22-28 * SAT"
-    enabled: true
+    enabled: false
     terms_url: "https://xn--pckua2a7gp15o89zb.com/%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84"
 
 #328
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "庭井"
+      reviewed_at: "2026-12-22T10:15:09+00:00"
+      reason: "営業活動その他の営利を目的としたご利用"
   - site_id: jp
     name: "スタンバイ"
     module: "jobs.jp_stanby"
