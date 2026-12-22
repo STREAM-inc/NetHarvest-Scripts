@@ -5333,7 +5333,7 @@ sites:
     url: "https://www.baitoru.com/kansai/jlist/clerk/"
     schedule: null
     enabled: true
-    terms_url: "https://www.baitoru.com/company/kiyaku/"
+    terms_url: "https://www.baitoru.com/about/kiyaku_base.html"
 
   - site_id: gap_2
     name: "日本GAP協会 認証農場検索"
