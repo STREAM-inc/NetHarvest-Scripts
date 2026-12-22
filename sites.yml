@@ -4828,8 +4828,16 @@ sites:
     module: "jobs.xn_pckua2a7gp15o89zb_3"
     url: "https://xn--pckua2a7gp15o89zb.com/"
     schedule: "0 0 8 * *"
-    enabled: true
+    enabled: false
     terms_url: "https://xn--pckua2a7gp15o89zb.com/%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "庭井"
+      reviewed_at: "2026-12-22T10:14:29+00:00"
+      reason: "営業活動その他の営利を目的としたご利用"
 
   - site_id: ajssa_33
     name: "全国警備業協会（AJSSA）会員名簿"
