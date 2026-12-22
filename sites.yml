@@ -7413,6 +7413,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://www.baitoru.com/about/kiyaku_base.html"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:07ec612dc0e1f5599e5bb59a92bff217ebaab739f2fd2d779b50e50e3162670f"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-22T02:24:07+00:00"
+      reason: "利用者とは、本サービスを利用する方をいいます。 本サービスを通じて入手した情報を、複製、販売、出版その他私的利用の範囲を超えて利用する行為 本サービスを利用した営業活動または営利を目的とした情報収集・提供・使用等の行為 といった形で利用者が本サービスを使っている限り、情報収集が使えないためNGとしました"
 
   - site_id: gnavi_3
     name: "ぐるなび 43道府県"
