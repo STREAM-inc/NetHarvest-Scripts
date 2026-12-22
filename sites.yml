@@ -7414,7 +7414,7 @@ sites:
     enabled: true
     terms_url: "https://www.baitoru.com/about/kiyaku_base.html"
     terms_review:
-      decision: "approved"
+      decision: "rejected"
       approved_keywords:
         - "営利"
       terms_hash: "sha256:07ec612dc0e1f5599e5bb59a92bff217ebaab739f2fd2d779b50e50e3162670f"
