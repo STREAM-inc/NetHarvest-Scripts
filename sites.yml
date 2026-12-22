@@ -1789,10 +1789,18 @@ sites:
     module: "jobs.baitoru_nightwork"
     url: "https://www.baitoru.com/lp/jobcategory/"
     schedule: "30 4 * * MON"
-    enabled: true
+    enabled: false
     terms_url: "https://www.baitoru.com/about/kiyaku_base.html"
 
 #175
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-22T02:21:29+00:00"
+      reason: "利用者とは、本サービスを利用する方をいいます。 本サービスを通じて入手した情報を、複製、販売、出版その他私的利用の範囲を超えて利用する行為 本サービスを利用した営業活動または営利を目的とした情報収集・提供・使用等の行為 といった形で利用者が本サービスを使っている限り、情報収集が使えないためNGとしました"
   - site_id: epark_hotel
     name: "EPARKホテル・宿泊"
     module: "portal.epark_hotel"
