@@ -2289,7 +2289,7 @@ sites:
     name: "ipros"
     module: "corporate.ipros"
     url: "https://mono.ipros.com"
-    schedule: "0 12 1 * *"
+    schedule: "0 10 17 * *"
     enabled: true
     terms_url: "https://my.ipros.com/legal/"
 
@@ -2478,7 +2478,7 @@ sites:
     name: "pachitown"
     module: "nightlife.pachitown"
     url: "https://p-town.dmm.com"
-    schedule: "0 20 27 * *"
+    schedule: "0 21 15 * *"
     enabled: true
     terms_url: "https://p-town.dmm.com/terms"
 
