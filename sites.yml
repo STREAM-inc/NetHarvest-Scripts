@@ -8051,3 +8051,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://fdoc.jp/sitepolicy/"
+
+  - site_id: mobimaru
+    name: "モビマル"
+    module: "food.mobimaru"
+    url: "https://mobimaru.com/mobile_shops"
+    schedule: null
+    enabled: true
+    terms_url: "https://mobimaru.com/terms_of_service"
