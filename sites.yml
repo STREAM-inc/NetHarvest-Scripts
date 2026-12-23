@@ -2702,7 +2702,7 @@ sites:
     name: "tsukulink_naisou"
     module: "portal.tsukulink_naisou"
     url: "https://tsukulink.net"
-    schedule: "0 10 15 * *"
+    schedule: "0 10 26 * *"
     enabled: true
     terms_url: "https://tsukulink.net/term"
 
@@ -4442,7 +4442,7 @@ sites:
     name: "ゲート"
     module: "nightlife.gate2006"
     url: "https://gate2006.jp/"
-    schedule: "0 0 12 * *"
+    schedule: "0 9 26 * *"
     enabled: true
     terms_url: "https://gate2006.jp/pc/agreement/"
 
@@ -5173,7 +5173,7 @@ sites:
     name: "おきなわ夜アソビ"
     module: "nightlife.yoruasobi"
     url: "https://www.yoruasobi.com/"
-    schedule: "0 18 20 * *"
+    schedule: "0 9 28 * *"
     enabled: true
     terms_url: "https://www.yoruasobi.com/kiyaku.html"
 
