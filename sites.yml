@@ -7053,6 +7053,15 @@ sites:
     schedule: null
     enabled: false
     terms_url: "https://www.hellowork.mhlw.go.jp/info/terms.html"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:e39c3a3b3599ef3504b17d71a1e8bb55d9b412084df23b9e18fe734366ba4546"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-23T01:26:43+00:00"
+      reason: "求職者、求人者にかかわる規約文なのでセーフと判断"
 
   - site_id: epark_4
     name: "EPARKクリニック"
