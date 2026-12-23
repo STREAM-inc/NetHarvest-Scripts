@@ -4178,6 +4178,15 @@ sites:
     terms_url: "https://bunnabi.jp/s/kiyaku.php"
 
 #409
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:05c3c00a7b2a23b62105a02185129084dfc6b9b434a001ff601e40879cb480ac"
+      reviewer: "stuser"
+      confirmer: "松永"
+      reviewed_at: "2026-12-23T02:51:47+00:00"
+      reason: "ブンナビ！会員（以下「会員」といいます）とは、大学、大学院、短期大学、高等専門学校、専修学校等に在籍する学生または卒業した者であって、本サービスに個人を特定できる情報（以下「個人情報」といいます）を登録し、当社がこれを承認した者をいいます。登録および承認後、会員は本サービスを利用できるものとします\n 会員は、本サービスの利用にあたり、以下の行為を行ってはならないものとします。\n営利を目的とした情報提供、広告、宣伝、誘引等の行為\nとあり、会員でないためスクレイピングをしてもよいと判断しました"
   - site_id: emeao
     name: "エミーオ(EMEAO)"
     module: "corporate.emeao"
