@@ -6697,6 +6697,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://kireibiz.jp/informations/rules/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:309525c4592f37b8b57a09870b6ebcd6849441890ca7fe9ad7ce8dd8b8bf5c1d"
+      reviewer: "stuser"
+      confirmer: "滝田"
+      reviewed_at: "2026-12-23T04:52:46+00:00"
+      reason: "求人情報そのものの情報を提供しているわけではないため、営利に当たらないと判定した。\nまた利用者の定義が書かれておらず、アクセスしている人全員なのかログインしたユーザーにかぎるのかも明確にはなっていない。"
 
   - site_id: dental_worker
     name: "デンタルワーカー"
