@@ -8086,3 +8086,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://mobimaru.com/terms_of_service"
+
+  - site_id: shop_pro_2
+    name: "カラーミーショップ ショップ事例"
+    module: "ec.shop_pro_2"
+    url: "https://shop-pro.jp/cases/shops/"
+    schedule: null
+    enabled: true
+    terms_url: "https://shop-pro.jp/terms/colorme-terms/"
