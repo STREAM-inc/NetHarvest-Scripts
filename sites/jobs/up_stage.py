@@ -110,12 +110,14 @@ class UpStageScraper(StaticCrawler):
     def _scrape_region(self, region: str, first_soup, seen_ids: set[str]) -> Generator[dict, None, None]:
         offset = 0
         soup = first_soup
+        prev_page_ids: list[str] | None = None
         while True:
             articles = soup.select("article")
             if not articles:
                 self.logger.info("[%s] stline=%d でアイテム無し。エリア完了。", region, offset)
                 break
 
+            page_ids: list[str] = []
             detail_urls: list[str] = []
             for art in articles:
                 a = art.select_one("a[href*='/jobdetail/']")
@@ -129,10 +131,18 @@ class UpStageScraper(StaticCrawler):
                 if not m:
                     continue
                 job_id = m.group(1)
+                page_ids.append(job_id)
                 if job_id in seen_ids:
                     continue
                 seen_ids.add(job_id)
                 detail_urls.append(detail_url)
+
+            # 一覧は 1 エリア 500 ページ (1 万件) が上限で、それを超える stline には空ページ
+            # ではなく最終ページが返り続ける (2026-12 実測)。前ページと同じ内容なら終端とする。
+            if page_ids == prev_page_ids:
+                self.logger.info("[%s] stline=%d で前ページと同じ内容。エリア完了。", region, offset)
+                break
+            prev_page_ids = page_ids
 
             for detail_url in detail_urls:
                 try:
