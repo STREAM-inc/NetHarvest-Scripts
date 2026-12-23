@@ -6809,6 +6809,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://carworkassist.com/terms"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:845f093cfcbcf8a61a10c36451433a47ccecae44bf2e514d9c3ec5ca3bbcff3f"
+      reviewer: "stuser"
+      confirmer: "神谷"
+      reviewed_at: "2026-12-23T01:55:11+00:00"
+      reason: "第11条（禁止行為）の対象は、このサービスに個人情報・その他の情報を登録し、会社がこれを承認した方（会員と呼ぶ）に限定されているため、規約には抵触しないと判断した。"
 
   - site_id: seibishi_2
     name: "メカジョブ_整備士"
