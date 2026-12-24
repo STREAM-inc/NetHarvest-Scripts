@@ -6853,6 +6853,15 @@ sites:
     schedule: null
     enabled: false
     terms_url: "https://www.plex-job.com/terms/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:8e6150076b9c167d7829154be87b30dcae6f0b94a0cb32bdba3e26b158158e5b"
+      reviewer: "stuser"
+      confirmer: "神谷"
+      reviewed_at: "2026-12-24T05:40:36+00:00"
+      reason: "該当サービスに対する弊社の利用用途としては、自社リスト作成のための情報取得・分析に限定したものであり、これは規約に抵触しない（規約ページ「総則」より）"
 
   - site_id: carworkassist
     name: "カーワク"
