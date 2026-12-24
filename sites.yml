@@ -5408,6 +5408,14 @@ sites:
     schedule: null
     enabled: false
     terms_url: "https://job.mynavi.jp/sitepolicy/index.html"
+    terms_review:
+      decision: "rejected"
+      approved_keywords: []
+      terms_hash: ""
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-24T01:07:39+00:00"
+      reason: "スクレイピングの禁止、情報を商用利用することを禁止する規約文を確認したため"
 
   - site_id: seikatsu110_2
     name: "生活110番（加盟店・全国）"
