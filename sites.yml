@@ -1868,6 +1868,15 @@ sites:
     terms_url: "https://hostle.jp/guide/"
 
 #178
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:8ecd2f6aa1a738dc9f97c1f3254b41a0b819c13f0650191be4e54599097251b9"
+      reviewer: "stuser"
+      confirmer: "神谷"
+      reviewed_at: "2026-12-24T05:21:58+00:00"
+      reason: "第2条（E）当サイトを利用しての営利を目的とした情報提供等の行為について、弊社のスクレイピングは\n該当サイトの利用を経由するものではないため、利用することをベースとした情報提供には当たらないと判断した。"
   - site_id: ntt_west_hanbaiten
     name: "NTT西日本特約店・販売委託店一覧"
     module: "government.ntt_west_hanbaiten"
