@@ -8110,3 +8110,9 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://shop-pro.jp/terms/colorme-terms/"
+    terms_manual_approval:
+      reviewed_url: "https://shop-pro.jp/terms/colorme-terms/"
+      reviewer: "stuser"
+      confirmer: "神田"
+      reviewed_at: "2026-12-24T01:56:49+00:00"
+      reason: "スクレイピング、情報の商法利用にかかわる規約文は確認されなかった"
