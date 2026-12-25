@@ -7750,6 +7750,15 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://job.career-tasu.jp/membership-agreement/"
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "(本文が短い)"
+      terms_hash: "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      reviewer: "stuser"
+      confirmer: "染谷"
+      reviewed_at: "2026-12-25T01:51:52+00:00"
+      reason: "別のキャリタスがOKになってるので"
 
   - site_id: min_taxes_it
     name: "補助金データベース(min-taxes)IT系"
