@@ -3568,6 +3568,15 @@ sites:
     terms_url: "https://re-katsu30.jp/kiyaku/"
 
 #344
+    terms_review:
+      decision: "approved"
+      approved_keywords:
+        - "営利"
+      terms_hash: "sha256:37db82224484137faafd061c5ce757e7d281f0654901cc1cb1a938898f4cb482"
+      reviewer: "stuser"
+      confirmer: "染谷"
+      reviewed_at: "2026-12-25T01:56:10+00:00"
+      reason: "この禁止事項は会員にかかっており、我々は会員に当たらないため\n\n▼会員\n本サービスを利用できる会員（以下「会員」という）は、就職活動を行う学生で、かつ弊社が会員の個人を特定するために弊社が求める個人情報（「個人情報」の定義は、本規約末尾にある「個人情報の取り扱いについて」をご確認ください）項目および志望業界・志望職種・資格の就職活動のために必要な情報を本サービスに登録し、弊社がこれを承認した方とします。"
   - site_id: pacola
     name: "パコラ"
     module: "jobs.pacola"
