@@ -5507,7 +5507,7 @@ sites:
     url: "https://beauty.hotpepper.jp/"
     schedule: null
     enabled: false
-    terms_url: ""
+    terms_url: "https://cdn.p.recruit.co.jp/terms/hpb-t-1001/index.html"
 
   - site_id: ever_2
     name: "ドラEVER"
