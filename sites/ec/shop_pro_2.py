@@ -82,7 +82,7 @@ def _with_mode_sk(url: str) -> str:
 class ShopPro2Crawler(StaticCrawler):
     """カラーミーショップ ショップ事例 スクレイパー"""
 
-    DELAY = 1.0
+    DELAY = 3.0
     TIMEOUT = 15
     EXTRA_COLUMNS = ["販売業者名", "運営責任者", "地域タグ", "特商法URL"]
 
