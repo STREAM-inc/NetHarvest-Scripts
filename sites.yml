@@ -8179,3 +8179,11 @@ sites:
       confirmer: "神田"
       reviewed_at: "2026-12-24T01:56:49+00:00"
       reason: "スクレイピング、情報の商法利用にかかわる規約文は確認されなかった"
+
+  - site_id: tenshoku_5
+    name: "マイナビ転職 カスタマーサクセス キーワード検索"
+    module: "jobs.tenshoku_5"
+    url: "https://tenshoku.mynavi.jp/list/kwカスタマーサクセス/"
+    schedule: null
+    enabled: true
+    terms_url: "https://tenshoku.mynavi.jp/rules/member/"
