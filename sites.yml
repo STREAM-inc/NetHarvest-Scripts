@@ -8187,3 +8187,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://tenshoku.mynavi.jp/rules/member/"
+
+  - site_id: kokoiro
+    name: "ココイロ"
+    module: "portal.kokoiro"
+    url: "https://kokoiro.jp/"
+    schedule: null
+    enabled: false
+    terms_url: ""
