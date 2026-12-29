@@ -8219,3 +8219,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://tabiiro.jp/regulation/"
+
+  - site_id: narrow
+    name: "narrow 芸能事務所・プロダクション"
+    module: "service.narrow"
+    url: "https://narrow.jp/production/searchList"
+    schedule: null
+    enabled: true
+    terms_url: "https://narrow.jp/agreement"
