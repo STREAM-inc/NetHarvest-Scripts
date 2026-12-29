@@ -8195,3 +8195,11 @@ sites:
     schedule: null
     enabled: false
     terms_url: ""
+
+  - site_id: tabiiro_2
+    name: "旅色(グルメ)"
+    module: "food.tabiiro_2"
+    url: "https://tabiiro.jp/gourmet/"
+    schedule: null
+    enabled: true
+    terms_url: "https://tabiiro.jp/regulation/"
