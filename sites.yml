@@ -8211,3 +8211,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://tabiiro.jp/regulation/"
+
+  - site_id: tabiiro_4
+    name: "旅色(お土産)"
+    module: "leisure.tabiiro_4"
+    url: "https://tabiiro.jp/shopping/"
+    schedule: null
+    enabled: true
+    terms_url: "https://tabiiro.jp/regulation/"
