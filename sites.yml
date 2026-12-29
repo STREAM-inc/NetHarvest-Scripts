@@ -8203,3 +8203,11 @@ sites:
     schedule: null
     enabled: true
     terms_url: "https://tabiiro.jp/regulation/"
+
+  - site_id: tabiiro_3
+    name: "旅色(レジャー)"
+    module: "leisure.tabiiro_3"
+    url: "https://tabiiro.jp/leisure/"
+    schedule: null
+    enabled: true
+    terms_url: "https://tabiiro.jp/regulation/"
